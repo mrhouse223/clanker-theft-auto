@@ -1,6 +1,23 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "cta", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8765"], "port": 8765 }
+    {
+      "name": "cta",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "cta-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/dev-server.mjs"
+      ],
+      "port": 8787
+    }
   ]
 }

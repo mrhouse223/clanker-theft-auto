@@ -217,6 +217,8 @@ body.touch #yt-wrap iframe, body.touch #yt-wrap #yt { width: 200px; height: 200p
 #dead-sub { font: 400 20px var(--tag); text-shadow: 0 2px 3px #000; margin-top: 6px; }
 @keyframes slam { from { transform: scale(2.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
+.acct-who { margin-top: 14px; font: 600 13px Rubik, sans-serif; color: rgba(255,255,255,.7); text-shadow: 0 1px 2px #000; }
+.acct-who a, .acct-who button { color: var(--gold); background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
 .title-kicker .beta { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 4px; background: #16c784; color: #04120c; font: 800 11px/1.4 Rubik, sans-serif; letter-spacing: 2px; text-transform: uppercase; vertical-align: middle; animation: betaPulse 1.6s ease-in-out infinite; }
 @keyframes betaPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(22,199,132,.55); } 50% { box-shadow: 0 0 0 7px rgba(22,199,132,0); } }
 

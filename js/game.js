@@ -3314,7 +3314,7 @@ function bindTap(id, fn) {
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); SFX.resume(); fn(); });
 }
 function goLandscape() { try { if (!matchMedia('(pointer:coarse)').matches) return; const p = document.documentElement.requestFullscreen?.(); const lock = () => { try { const q = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (q && q.catch) q.catch(() => {}); } catch (e) {} setTimeout(resize, 150); }; if (p && p.then) p.then(lock, () => { lock(); }); else lock(); } catch (e) {} }
-bindTap('btn-play', () => { goLandscape(); openMap(); });
+bindTap('btn-play', () => { if (window.CTA_GATED) { if (window.CTA_GATE) window.CTA_GATE(); return; } goLandscape(); openMap(); });
 bindTap('btn-help', () => { show('screen-help'); });
 bindTap('btn-help-close', () => { hide('screen-help'); });
 bindTap('btn-resume', () => { togglePause(); lockMouse(); });

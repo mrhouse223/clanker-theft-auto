@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CTA Blog · Cockstar Games</title>
+<meta name="description" content="The Clanker Theft Auto community board: threads, screenshots, bugs, ideas and Luclanka discourse.">
+<link rel="icon" href="assets/cockstar-128.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Anton&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0b0b0c; --card: #141418; --card2: #1a1a20; --ink: #fff; --dim: rgba(255,255,255,.6); --faint: rgba(255,255,255,.38); --line: rgba(255,255,255,.09); --cyan: #00e6e6; --up: #ff6a2b; --down: #7c8cff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  /* top bar (matches the homepage) */
+  .top { position: sticky; top: 0; z-index: 50; background: rgba(11,11,12,.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .top .wrap { height: 60px; display: flex; align-items: center; gap: 22px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-style: italic; font-size: 17px; }
+  .logo img { width: 34px; height: 34px; border-radius: 8px; }
+  .nav { display: flex; gap: 4px; } .nav a { padding: 8px 12px; border-radius: 6px; font-weight: 600; font-size: 14px; color: var(--dim); } .nav a:hover, .nav a.on { color: #fff; background: rgba(255,255,255,.06); }
+  .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; font-weight: 800; font-size: 14px; border: 1px solid var(--line); background: none; cursor: pointer; white-space: nowrap; }
+  .pill.cyan { background: var(--cyan); color: #04201f; border-color: var(--cyan); }
+  .who { font-size: 13px; color: var(--dim); display: flex; align-items: center; gap: 10px; } .who b { color: #fff; }
+  /* banner */
+  .banner { height: 150px; background: linear-gradient(90deg, rgba(11,11,12,.9), rgba(11,11,12,.3)), url('assets/shots/night.jpg') center 40% / cover; border-bottom: 1px solid var(--line); }
+  .head { display: flex; align-items: flex-end; gap: 16px; margin-top: -38px; }
+  .head img { width: 84px; height: 84px; border-radius: 50%; border: 4px solid var(--bg); background: var(--bg); }
+  .head h1 { margin: 0 0 6px; font-size: 28px; font-weight: 900; letter-spacing: -.5px; } .head .tag { color: var(--dim); font-size: 14px; margin-bottom: 8px; }
+  /* layout */
+  .cols { display: grid; grid-template-columns: 1fr 312px; gap: 22px; margin: 22px auto 60px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .composer-mini { display: flex; gap: 10px; align-items: center; padding: 10px; margin-bottom: 12px; }
+  .composer-mini input { flex: 1; padding: 11px 14px; border-radius: 8px; border: 1px solid var(--line); background: #0e0e11; outline: none; cursor: text; }
+  .sorts { display: flex; gap: 4px; padding: 8px; margin-bottom: 12px; }
+  .sorts button { padding: 8px 14px; border-radius: 999px; border: 0; background: none; color: var(--dim); font-weight: 700; font-size: 14px; cursor: pointer; } .sorts button.on { background: #262630; color: #fff; }
+  .post { display: grid; grid-template-columns: 44px 1fr; margin-bottom: 10px; overflow: hidden; } .post:hover { border-color: rgba(255,255,255,.22); }
+  .vote { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; background: rgba(255,255,255,.025); }
+  .vote button { width: 28px; height: 24px; border: 0; background: none; color: var(--faint); cursor: pointer; border-radius: 4px; font-size: 15px; line-height: 1; } .vote button:hover { background: rgba(255,255,255,.08); }
+  .vote .n { font-weight: 800; font-size: 13px; } .vote.up .u, .vote.up .n { color: var(--up); } .vote.down .d, .vote.down .n { color: var(--down); }
+  .pbody { padding: 10px 14px 10px 10px; min-width: 0; cursor: pointer; } .pbody.full { cursor: default; padding: 14px 16px 12px 12px; }
+  .meta { font-size: 12px; color: var(--faint); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .meta b { color: var(--dim); font-weight: 700; }
+  .flair { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(0,230,230,.14); color: var(--cyan); }
+  .flair.Bug { background: rgba(255,90,90,.15); color: #ff8a8a; } .flair.Idea { background: rgba(255,210,90,.14); color: #ffd25a; } .flair.Luclanka { background: rgba(255,95,184,.16); color: #ff7cc6; } .flair.Meme { background: rgba(160,120,255,.16); color: #b9a0ff; } .flair.Screenshot { background: rgba(124,252,138,.13); color: #7cfc8a; } .flair.Help { background: rgba(255,255,255,.1); color: #ddd; }
+  .title { margin: 6px 0 4px; font-size: 18px; font-weight: 800; line-height: 1.3; word-wrap: break-word; } .full .title { font-size: 22px; }
+  .preview { color: var(--dim); font-size: 14px; line-height: 1.5; max-height: 4.5em; overflow: hidden; white-space: pre-wrap; word-wrap: break-word; }
+  .text { font-size: 15px; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word; margin: 8px 0 4px; } .text a { color: var(--cyan); text-decoration: underline; }
+  .acts { display: flex; gap: 4px; margin-top: 8px; } .acts button, .acts a { padding: 6px 10px; border-radius: 6px; border: 0; background: none; color: var(--faint); font-size: 12px; font-weight: 700; cursor: pointer; } .acts button:hover, .acts a:hover { background: rgba(255,255,255,.07); color: #fff; }
+  .empty { padding: 40px 20px; text-align: center; color: var(--dim); }
+  /* composer */
+  .composer { padding: 14px; margin-bottom: 12px; display: grid; gap: 10px; }
+  .composer input, .composer textarea, .composer select { width: 100%; padding: 11px 13px; border-radius: 8px; border: 1px solid var(--line); background: #0e0e11; outline: none; }
+  .composer input:focus, .composer textarea:focus, .cbox textarea:focus { border-color: var(--cyan); }
+  .composer textarea { min-height: 140px; resize: vertical; line-height: 1.5; }
+  .row { display: flex; gap: 10px; align-items: center; justify-content: flex-end; } .row .grow { flex: 1; color: var(--faint); font-size: 12px; }
+  .err { color: #ff6b7d; font-size: 13px; min-height: 16px; }
+  /* comments */
+  .cbox { padding: 12px 14px; display: grid; gap: 8px; } .cbox textarea { width: 100%; min-height: 84px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0e0e11; resize: vertical; outline: none; line-height: 1.5; }
+  .comments { padding: 4px 14px 14px; }
+  .cm { display: grid; grid-template-columns: 26px 1fr; gap: 6px; margin-top: 12px; }
+  .cm .rail { display: flex; flex-direction: column; align-items: center; } .cm .rail .vote { background: none; padding: 0; } .cm .rail .line { flex: 1; width: 2px; background: var(--line); margin-top: 4px; border-radius: 2px; cursor: pointer; } .cm .rail .line:hover { background: var(--cyan); }
+  .cm .text { font-size: 14px; margin: 4px 0 0; } .cm .acts { margin-top: 2px; } .cm .kids { margin-left: 0; }
+  .cm.collapsed > div > .text, .cm.collapsed > div > .acts, .cm.collapsed > div > .kids, .cm.collapsed > div > .cbox { display: none; }
+  /* sidebar */
+  .side .card { padding: 16px; margin-bottom: 14px; } .side h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--dim); }
+  .side p, .side li { font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.78); } .side ol { padding-left: 18px; margin: 0; } .side li { margin-bottom: 6px; }
+  .side .pill { width: 100%; justify-content: center; margin-top: 8px; }
+  .chk { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; } .chk input { width: 18px; height: 18px; accent-color: var(--cyan); margin: 1px 0 0; }
+  .notice { padding: 14px 16px; margin-bottom: 12px; border-color: rgba(255,210,90,.3); background: rgba(255,210,90,.06); font-size: 14px; color: #ffe39a; }
+  .back { display: inline-flex; margin-bottom: 10px; color: var(--dim); font-weight: 700; font-size: 14px; } .back:hover { color: #fff; }
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } .side { order: -1; } .side .rules { display: none; } .nav { display: none; } .head h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="./"><img src="assets/cockstar.webp" alt="">Cockstar Games</a>
+    <nav class="nav"><a href="./#games">Games</a><a href="./#newswire">Newswire</a><a class="on" href="blog.html">Blog</a></nav>
+    <div class="spacer"></div>
+    <div class="who" id="who"></div>
+    <a class="pill cyan" href="play.html">Play the beta</a>
+  </div>
+</header>
+<div class="banner"></div>
+<div class="wrap">
+  <div class="head"><img src="assets/cockstar-128.png" alt=""><div><h1>CTA Blog</h1><div class="tag">c/ClankerTheftAuto · threads, bugs, screenshots and Luclanka discourse</div></div></div>
+  <div class="cols">
+    <main id="main"></main>
+    <aside class="side">
+      <div class="card"><h3>About</h3><p>The community board for Clanker Theft Auto I. Post what happened in your run, report bugs, pitch missions, argue about whether Tommy is a simp (he is).</p><button class="pill cyan" id="side-post" type="button">Create post</button></div>
+      <div class="card" id="side-acct"></div>
+      <div class="card rules"><h3>Rules</h3><ol><li>Be decent. Roast the robots, not each other.</li><li>No real people's personal info.</li><li>Spoilers about Luclanka's ex go in the title.</li><li>Bugs: say what you did, what happened, and your device.</li></ol></div>
+    </aside>
+  </div>
+</div>
+<script src="js/account.js"></script>
+<script>
+(() => {
+  const A = window.CTAAccount, $ = (id) => document.getElementById(id), main = $('main');
+  let sort = 'hot', cfg = null, FLAIRS = ['Discussion', 'Bug', 'Idea', 'Screenshot', 'Luclanka', 'Help', 'Meme'];
+  // ---- tiny DOM helpers (all user text goes through textContent; links are built as elements)
+  function h(tag, attrs, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (k === 'on') for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn); else if (k === 'text') e.textContent = v; else if (k === 'cls') e.className = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) if (c != null && c !== false) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); return e; }
+  function richText(str) {
+    const out = h('div', { cls: 'text' }), re = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g; let last = 0, m;
+    while ((m = re.exec(str))) { if (m.index > last) out.appendChild(document.createTextNode(str.slice(last, m.index))); out.appendChild(h('a', { href: m[0], target: '_blank', rel: 'nofollow noopener noreferrer ugc', text: m[0] })); last = m.index + m[0].length; }
+    if (last < str.length) out.appendChild(document.createTextNode(str.slice(last)));
+    return out;
+  }
+  function ago(t) { const s = Math.max(1, (Date.now() - t) / 1000); if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + 'm ago'; if (s < 86400) return Math.floor(s / 3600) + 'h ago'; if (s < 86400 * 30) return Math.floor(s / 86400) + 'd ago'; return new Date(t).toLocaleDateString(); }
+  const canPost = () => cfg && cfg.accounts && !cfg.offline;
+  function needAccount(reason, then) { if (!canPost()) { alert(cfg && cfg.offline ? 'The blog lives at cockstargames.io.' : 'Accounts are switching on soon. Check back shortly.'); return false; } if (A.user) return true; A.open({ mode: 'signup', reason, onDone: () => { renderWho(); then && then(); } }); return false; }
+  // ---- header + sidebar account state
+  function renderWho() {
+    const w = $('who'); w.textContent = '';
+    const sa = $('side-acct'); sa.textContent = '';
+    if (A.user) {
+      w.append(h('span', {}, 'u/', h('b', { text: A.user.username })), h('button', { cls: 'pill', type: 'button', text: 'Sign out', on: { click: async () => { await A.logout(); renderWho(); route(); } } }));
+      const cb = h('input', { type: 'checkbox' }); cb.checked = !!A.user.updates;
+      cb.addEventListener('change', async () => { const r = await A.api('/api/me', { method: 'PATCH', body: { updates: cb.checked } }); if (r.ok) A.setSession(A.token, r.user); else cb.checked = !cb.checked; });
+      sa.append(h('h3', { text: 'Your account' }), h('p', {}, 'Signed in as ', h('b', { text: A.user.username }), h('br'), h('span', { style: 'color:var(--faint);font-size:13px', text: A.user.email })), h('label', { cls: 'chk' }, cb, h('span', { text: 'Email me CTA updates' })));
+    } else {
+      if (canPost()) w.append(h('button', { cls: 'pill', type: 'button', text: 'Log in', on: { click: () => A.open({ mode: 'login', onDone: () => { renderWho(); route(); } }) } }));
+      sa.append(h('h3', { text: 'Join the board' }), h('p', { text: 'Create a free account to post, comment and vote. Same account you play with.' }), h('button', { cls: 'pill cyan', type: 'button', text: 'Sign up', on: { click: () => needAccount('', () => route()) } }));
+    }
+  }
+  // ---- votes
+  function voteBox(target, score, my, onChange) {
+    const box = h('div', { cls: 'vote' + (my === 1 ? ' up' : my === -1 ? ' down' : '') });
+    const n = h('div', { cls: 'n', text: String(score) });
+    const cast = async (v) => {
+      if (!needAccount('Sign up to vote.', null)) return;
+      const nv = my === v ? 0 : v, prev = [score, my]; score += nv - my; my = nv; paint();
+      const r = await A.api('/api/vote', { method: 'POST', body: { target, v: nv } });
+      if (r.ok) { score = r.score; my = r.my; } else { [score, my] = prev; alert(r.error); } paint(); onChange && onChange(score, my);
+    };
+    const paint = () => { box.className = 'vote' + (my === 1 ? ' up' : my === -1 ? ' down' : ''); n.textContent = String(score); };
+    box.append(h('button', { cls: 'u', type: 'button', 'aria-label': 'Upvote', text: '▲', on: { click: (e) => { e.stopPropagation(); cast(1); } } }), n, h('button', { cls: 'd', type: 'button', 'aria-label': 'Downvote', text: '▼', on: { click: (e) => { e.stopPropagation(); cast(-1); } } }));
+    return box;
+  }
+  // ---- composer
+  function composer(onCancel) {
+    const title = h('input', { type: 'text', maxlength: '140', placeholder: 'Title' });
+    const flair = h('select', { 'aria-label': 'Flair' }, FLAIRS.map((f) => h('option', { value: f, text: f })));
+    const body = h('textarea', { maxlength: '10000', placeholder: 'Text (optional). Links work.' });
+    const err = h('div', { cls: 'err' }), go = h('button', { cls: 'pill cyan', type: 'submit', text: 'Post' });
+    const form = h('form', { cls: 'card composer' }, h('div', { style: 'display:grid;grid-template-columns:1fr 160px;gap:10px' }, title, flair), body, h('div', { cls: 'row' }, h('div', { cls: 'grow', text: 'Posting as u/' + (A.user ? A.user.username : '') }), h('button', { cls: 'pill', type: 'button', text: 'Cancel', on: { click: onCancel } }), go), err);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); if (title.value.trim().length < 3) { err.textContent = 'Give it a title (3+ characters).'; return; }
+      go.disabled = true; const r = await A.api('/api/threads', { method: 'POST', body: { title: title.value, body: body.value, flair: flair.value } }); go.disabled = false;
+      if (!r.ok) { err.textContent = r.error; return; } location.hash = '#/t/' + r.thread.id;
+    });
+    setTimeout(() => title.focus(), 30);
+    return form;
+  }
+  // ---- list view
+  async function showList() {
+    main.textContent = '';
+    if (cfg.offline) main.appendChild(h('div', { cls: 'card notice', text: "You're on a mirror without the server. The blog lives at cockstargames.io/blog.html." }));
+    else if (!cfg.accounts) main.appendChild(h('div', { cls: 'card notice', text: 'Accounts are switching on soon. You can read along; posting opens once email codes are live.' }));
+    const slot = h('div');
+    const mini = h('div', { cls: 'card composer-mini' }, h('img', { src: 'assets/cockstar-128.png', alt: '', style: 'width:34px;height:34px;border-radius:50%' }), h('input', { type: 'text', placeholder: 'Create post', readonly: true, on: { focus: (e) => { e.target.blur(); openComposer(); } } }));
+    const openComposer = () => { if (!needAccount('Sign up to post on the CTA Blog.', () => openComposer())) return; slot.textContent = ''; mini.style.display = 'none'; slot.appendChild(composer(() => { slot.textContent = ''; mini.style.display = ''; })); };
+    $('side-post').onclick = () => { if (location.hash.startsWith('#/t/')) { location.hash = '#/'; setTimeout(() => $('side-post').click(), 60); return; } openComposer(); };
+    const sorts = h('div', { cls: 'card sorts' }, ['hot', 'new', 'top'].map((s) => h('button', { type: 'button', cls: s === sort ? 'on' : '', text: { hot: '🔥 Hot', new: '✨ New', top: '🏆 Top' }[s], on: { click: () => { sort = s; showList(); } } })));
+    const list = h('div', {}, h('div', { cls: 'card empty', text: 'Loading threads…' }));
+    main.append(mini, slot, sorts, list);
+    if (cfg.offline) { list.textContent = ''; return; }
+    const r = await A.api('/api/threads?sort=' + sort);
+    list.textContent = '';
+    if (!r.ok) { list.appendChild(h('div', { cls: 'card empty', text: r.error })); return; }
+    if (!r.threads.length) { list.appendChild(h('div', { cls: 'card empty' }, h('div', { style: 'font-size:34px', text: '🤖' }), h('p', { text: 'No threads yet. Be the first clanker to post.' }))); return; }
+    for (const t of r.threads) {
+      const pb = h('div', { cls: 'pbody', on: { click: () => (location.hash = '#/t/' + t.id) } },
+        h('div', { cls: 'meta' }, h('span', { cls: 'flair ' + t.flair, text: t.flair }), 'Posted by', h('b', { text: 'u/' + t.author }), '·', h('span', { text: ago(t.created) })),
+        h('div', { cls: 'title', text: t.title }), t.body ? h('div', { cls: 'preview', text: t.body }) : null,
+        h('div', { cls: 'acts' }, h('a', { href: '#/t/' + t.id, text: `💬 ${t.comments} comment${t.comments === 1 ? '' : 's'}` }), h('button', { type: 'button', text: '🔗 Share', on: { click: (e) => { e.stopPropagation(); copyLink(t.id, e.target); } } })));
+      list.appendChild(h('article', { cls: 'card post' }, voteBox('t_' + t.id, t.score, t.my), pb));
+    }
+  }
+  function copyLink(id, btn) { const u = location.origin + location.pathname + '#/t/' + id; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { btn.textContent = '✓ Copied'; }, () => prompt('Copy link', u)); }
+  // ---- thread view
+  async function showThread(id) {
+    main.textContent = ''; main.appendChild(h('a', { cls: 'back', href: '#/', text: '← Back to the board' }));
+    const box = h('div', {}, h('div', { cls: 'card empty', text: 'Loading…' })); main.appendChild(box);
+    const r = await A.api('/api/threads/' + encodeURIComponent(id));
+    box.textContent = '';
+    if (!r.ok) { box.appendChild(h('div', { cls: 'card empty', text: r.error })); return; }
+    const t = r.thread; document.title = t.title + ' · CTA Blog';
+    const mine = A.user && A.user.username === t.author;
+    const pb = h('div', { cls: 'pbody full' },
+      h('div', { cls: 'meta' }, h('span', { cls: 'flair ' + t.flair, text: t.flair }), 'Posted by', h('b', { text: 'u/' + t.author }), '·', h('span', { text: ago(t.created) })),
+      h('h1', { cls: 'title', text: t.title }), t.body ? richText(t.body) : null,
+      h('div', { cls: 'acts' }, h('span', { style: 'padding:6px 10px;color:var(--faint);font-size:12px;font-weight:700', text: `💬 ${t.comments} comment${t.comments === 1 ? '' : 's'}` }), h('button', { type: 'button', text: '🔗 Share', on: { click: (e) => copyLink(t.id, e.target) } }),
+        mine ? h('button', { type: 'button', text: '🗑 Delete', on: { click: async () => { if (!confirm('Delete this thread?')) return; const d = await A.api('/api/threads/' + t.id, { method: 'DELETE' }); if (d.ok) location.hash = '#/'; else alert(d.error); } } }) : null));
+    box.appendChild(h('article', { cls: 'card post' }, voteBox('t_' + t.id, t.score, t.my), pb));
+    const wrap = h('div', { cls: 'card', style: 'margin-top:10px' });
+    wrap.appendChild(replyBox(t.id, null, () => showThread(id), A.user ? 'Comment as u/' + A.user.username : 'What are your thoughts?'));
+    const tree = h('div', { cls: 'comments' }); wrap.appendChild(tree); box.appendChild(wrap);
+    const kids = {}; for (const c of r.comments) (kids[c.parent || 'root'] = kids[c.parent || 'root'] || []).push(c);
+    const sortC = (arr) => arr.sort((a, b) => b.score - a.score || a.created - b.created);
+    const renderC = (c) => {
+      const node = h('div', { cls: 'cm' }); const body = h('div');
+      const rail = h('div', { cls: 'rail' }, c.deleted ? h('div', { style: 'height:24px' }) : voteBox(`c_${t.id}_${c.id}`, c.score, c.my), h('div', { cls: 'line', title: 'Collapse', on: { click: () => node.classList.toggle('collapsed') } }));
+      body.append(h('div', { cls: 'meta' }, h('b', { text: c.deleted ? '[deleted]' : 'u/' + c.author }), c.author === t.author && !c.deleted ? h('span', { cls: 'flair', text: 'OP' }) : null, '·', h('span', { text: ago(c.created) })));
+      body.appendChild(c.deleted ? h('div', { cls: 'text', style: 'color:var(--faint)', text: '[deleted]' }) : richText(c.body));
+      const slot = h('div');
+      if (!c.deleted) body.appendChild(h('div', { cls: 'acts' }, h('button', { type: 'button', text: '↩ Reply', on: { click: () => { if (!needAccount('Sign up to reply.', null)) return; slot.textContent = ''; slot.appendChild(replyBox(t.id, c.id, () => showThread(id), 'Reply to u/' + c.author, () => (slot.textContent = ''))); } } }),
+        A.user && A.user.username === c.author ? h('button', { type: 'button', text: '🗑 Delete', on: { click: async () => { if (!confirm('Delete this comment?')) return; const d = await A.api(`/api/threads/${t.id}/comments/${c.id}`, { method: 'DELETE' }); if (d.ok) showThread(id); else alert(d.error); } } }) : null));
+      body.appendChild(slot);
+      const kd = h('div', { cls: 'kids' }); for (const k of sortC(kids[c.id] || [])) kd.appendChild(renderC(k)); body.appendChild(kd);
+      node.append(rail, body); return node;
+    };
+    const roots = sortC(kids.root || []);
+    if (!roots.length) tree.appendChild(h('div', { cls: 'empty', style: 'padding:24px', text: 'No comments yet.' }));
+    for (const c of roots) tree.appendChild(renderC(c));
+  }
+  function replyBox(tid, parent, done, placeholder, cancel) {
+    const ta = h('textarea', { maxlength: '5000', placeholder }), err = h('div', { cls: 'err' }), go = h('button', { cls: 'pill cyan', type: 'submit', text: parent ? 'Reply' : 'Comment' });
+    const f = h('form', { cls: 'cbox' }, ta, h('div', { cls: 'row' }, h('div', { cls: 'grow' }), cancel ? h('button', { cls: 'pill', type: 'button', text: 'Cancel', on: { click: cancel } }) : null, go), err);
+    ta.addEventListener('focus', () => { if (!A.user) { ta.blur(); needAccount('Sign up to comment.', null); } });
+    f.addEventListener('submit', async (e) => { e.preventDefault(); if (!ta.value.trim()) return; go.disabled = true; const r = await A.api(`/api/threads/${tid}/comments`, { method: 'POST', body: { body: ta.value, parent } }); go.disabled = false; if (!r.ok) { err.textContent = r.error; return; } done(); });
+    if (parent) setTimeout(() => ta.focus(), 30);
+    return f;
+  }
+  // ---- router
+  function route() { const m = /^#\/t\/([a-z0-9]+)/.exec(location.hash); document.title = 'CTA Blog · Cockstar Games'; if (m) showThread(m[1]); else showList(); window.scrollTo(0, 0); }
+  window.addEventListener('hashchange', route);
+  (async () => { cfg = await A.loadConfig(); if (cfg.flairs) FLAIRS = cfg.flairs; if (A.token) await A.refresh(); renderWho(); route(); })();
+})();
+</script>
+</body>
+</html>

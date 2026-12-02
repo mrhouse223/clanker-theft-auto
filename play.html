@@ -78,6 +78,7 @@
       <button id="btn-play" class="btn primary">Play</button>
       <button id="btn-help" class="btn">How to play</button>
     </div>
+    <div id="acct-who" class="acct-who hidden"><span></span> · <a href="blog.html">Blog</a> · <button id="btn-signout" type="button">Sign out</button></div>
   </div>
 </div>
 
@@ -187,6 +188,23 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="js/zones.js"></script>
 <script src="js/render3d.js"></script>
+<script src="js/account.js"></script>
+<script>
+  // Account gate: you need a confirmed account to play (when the server has accounts switched on).
+  window.CTA_GATED = true;   // until we know whether accounts are on
+  (async () => {
+    const A = window.CTAAccount, who = document.getElementById('acct-who');
+    const showWho = (u) => { window.CTA_GATED = !u; who.classList.toggle('hidden', !u); if (u) who.querySelector('span').textContent = 'Signed in as ' + u.username; };
+    const gate = () => { showWho(null); A.open({ closable: false, onDone: showWho, reason: 'Create a free account to play CTA I: pick a username and confirm your email with a code.' }); };
+    window.CTA_GATE = gate;
+    document.getElementById('btn-signout').addEventListener('click', async () => { await A.logout(); gate(); });
+    const cfg = await A.loadConfig(), local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    if (cfg.offline) { if (local) window.CTA_GATED = false; else A.open({ offline: true, closable: false }); return; }
+    if (!cfg.accounts) { window.CTA_GATED = false; return; }
+    if (A.token && (await A.refresh())) return showWho(A.user);
+    gate();
+  })();
+</script>
 <script src="js/game.js"></script>
 <script>
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

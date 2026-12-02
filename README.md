@@ -41,9 +41,20 @@ Open http://localhost:8765 for the landing page or http://localhost:8765/play.ht
 
 `tools/` holds an offline pipeline that turns OpenStreetMap data into `data/southie.json`, a compact map of the real neighborhood (roads, 6,600 building footprints with heights, water, parks, blocks, props). The game doesn't load it yet; see [docs/SOUTH-BOSTON-PLAN.md](docs/SOUTH-BOSTON-PLAN.md). Map data (c) OpenStreetMap contributors, ODbL.
 
+## Accounts and the CTA Blog
+
+Playing on cockstargames.io needs a free account: a username plus an email confirmed with a 6-digit code, with an opt-in checkbox for email updates. The same account posts on the reddit-style board at `blog.html` (threads with flair, nested comments, up/down votes, Hot/New/Top, delete your own posts).
+
+- **Backend:** one Netlify Function, `netlify/functions/api.mjs`, on `/api/*`. Data lives in Netlify Blobs (store `cta`): users, email index, hashed codes and sessions, threads, comments, votes. No database to run.
+- **Email:** codes are sent with [Resend](https://resend.com). Until `RESEND_API_KEY` is set, `/api/config` reports accounts off and the game stays open, so nothing breaks before email is ready.
+- **Netlify environment variables:** `RESEND_API_KEY` (required to switch accounts on), `MAIL_FROM` (default `Cockstar Games <play@cockstargames.io>`, must be on a domain verified in Resend), `AUTH_SECRET` (optional; a random secret is generated and stored in Blobs otherwise).
+- **Local dev:** `npm install` then `npm run dev` serves everything on http://localhost:8787 with a file store in `data/dev-store/` and prints sign-in codes to the console (the code also shows in the sign-in box). The plain `python3 -m http.server` still works for the game alone, with no account gate.
+- **Mirror:** the GitHub Pages mirror has no API, so it points players to cockstargames.io to sign in.
+- **Who opted in to updates:** every user record in Blobs has `updates: true/false`; users can change it on the blog sidebar.
+
 ## Deploy
 
-It's a static site. cockstargames.io is a Netlify project deploying the `main` branch root (DNS at Porkbun: ALIAS root and CNAME www to cockstargames.netlify.app); GitHub Pages serves the same branch as a mirror. Any static host works; keep `play.html`, `js/`, `assets/`, `style.css`, `sw.js`, `manifest.webmanifest` and `icon.svg` together.
+cockstargames.io is a Netlify project deploying the `main` branch: `netlify.toml` runs `tools/build-site.mjs` (copies the public files into `_site/`) and deploys the function in `netlify/functions/`. Before accounts, it deployed the branch root (DNS at Porkbun: ALIAS root and CNAME www to cockstargames.netlify.app); GitHub Pages serves the same branch as a mirror. Any static host works; keep `play.html`, `js/`, `assets/`, `style.css`, `sw.js`, `manifest.webmanifest` and `icon.svg` together.
 
 ## Files
 

@@ -3,3 +3,7 @@
 tools/.venv/
 data/raw/
 data/southie-preview.svg
+node_modules/
+_site/
+data/dev-store/
+.netlify/
