@@ -53,12 +53,15 @@
   <div id="hint"></div>
   <button id="tb-shop" class="hidden">ENTER</button>
   <div id="touch-buttons">
-    <button id="tb-vice">VICE</button>
-    <button id="tb-homie">CREW</button>
-    <button id="tb-car" class="dim">CAR</button>
-    <button id="tb-nade">NADE</button>
-    <button id="tb-swap">SWAP</button>
-    <button id="tb-dash">DASH</button>
+    <div id="tb-tray" class="closed">
+      <button id="tb-dash">DASH</button>
+      <button id="tb-nade">NADE</button>
+      <button id="tb-swap">SWAP</button>
+      <button id="tb-homie">CREW</button>
+      <button id="tb-vice">VICE</button>
+    </div>
+    <button id="tb-car" class="dim hidden">CAR</button>
+    <button id="tb-menu" aria-label="More actions" aria-expanded="false"><i></i><i></i><i></i></button>
     <button id="tb-fire">FIRE</button>
   </div>
   <div id="vice-menu" class="hidden">
@@ -67,7 +70,8 @@
     <button id="vm-cigs">🚬<span>Cig</span><b>0</b></button>
     <button id="vm-weed">🌿<span>Weed</span><b>0</b></button>
   </div>
-  <div id="yt-wrap" class="hidden"><div id="yt"></div><div class="yt-bar"><span id="yt-title">RUTHLESS RADIO</span><button id="yt-skip" aria-label="Next track">⏭</button><button id="yt-hide" aria-label="Radio off">✕</button></div></div>
+  <button id="yt-pill" class="hidden" aria-label="Play Ruthless Radio">📻</button>
+  <div id="yt-wrap" class="hidden"><div id="yt"></div><div class="yt-bar"><span id="yt-title">RUTHLESS RADIO</span><button id="yt-skip" aria-label="Next track">⏭</button><button id="yt-min" class="touch-only" aria-label="Pause and hide">▾</button><button id="yt-hide" aria-label="Radio off">✕</button></div></div>
   <div id="banner"><div id="banner-title"></div><div id="banner-sub"></div></div>
   <div id="announce"></div>
   <div id="toast"></div>
@@ -160,8 +164,8 @@
         <h3>Touch</h3>
         <ul>
           <li><b>Left thumb</b> — move / steer</li>
-          <li><b>Right thumb drag</b> — look around</li>
-          <li><b>FIRE</b> — shoot (auto-aims at whoever's in front)</li>
+          <li><b>Right thumb drag</b> (the LOOK circle) — look around · <b>📻</b> starts Ruthless Radio</li>
+          <li><b>FIRE</b> — shoot (auto-aims at whoever's in front) · <b>☰</b> opens DASH, NADE, SWAP, CREW, VICE · <b>CAR</b> appears next to a car</li>
           <li><b>DASH</b> dodge (HOP in a car) · <b>NADE</b> grenade</li>
           <li><b>CAR</b> jack / exit · tap <b>SWAP</b> to cycle, hold for the wheel · <b>VICE</b> vices</li>
           <li><b>CREW</b> recruit a homie (becomes <b>RADIO</b> in a car)</li>

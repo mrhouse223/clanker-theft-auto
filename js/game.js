@@ -2020,8 +2020,9 @@ function drawOverlay() {
   if (P && P.hp < 30 && !P.dead) { ctx.fillStyle = `rgba(160,0,0,${0.12 + Math.sin(G.time * 5) * 0.06})`; ctx.fillRect(0, 0, SW, SH); }
   // touch sticks
   if (input.touchMode) {
-    for (const [st, label, defX] of (R3 ? [[input.move, 'MOVE', 110]] : null) || [[input.move, 'MOVE', 110], [input.aim, G.inCar ? (WEAP[G.weapon].melee ? '' : 'DRIVE-BY') : 'AIM / FIRE', SW - 110]]) {
-      const active = st.id !== null; const ox = active ? st.ox : defX, oy = active ? st.oy : SH - 110;
+    for (const [st, label, defX] of (R3 ? [[input.move, 'MOVE', 110], [input.aim, 'LOOK', SW - 285]] : null) || [[input.move, 'MOVE', 110], [input.aim, G.inCar ? (WEAP[G.weapon].melee ? '' : 'DRIVE-BY') : 'AIM / FIRE', SW - 110]]) {
+      const active = st.id !== null; const ox = active ? st.ox : defX, oy = active ? st.oy : SH - (R3 && st === input.aim ? 90 : 110);
+      if (R3 && st === input.aim && active) { const kx = clamp((st.x - st.ox) / STICK_R, -1, 1), ky = clamp((st.y - st.oy) / STICK_R, -1, 1); st.dx = kx; st.dy = ky; }
       if (!label && !active) continue;
       ctx.globalAlpha = active ? 0.55 : 0.22; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ox, oy, STICK_R, 0, TAU); ctx.stroke();
       ctx.fillStyle = st === input.aim ? '#ff6b6b' : '#ffffff'; ctx.beginPath(); ctx.arc(ox + st.dx * STICK_R, oy + st.dy * STICK_R, 24, 0, TAU); ctx.fill();
@@ -2116,7 +2117,8 @@ function updateHUD() {
   setText('hint', hint); setStyle('hint', 'opacity', hint ? '1' : '0');
   const carBtn = $('tb-car');
   const carState = G.inCar ? 'exit' : nearCar ? 'near' : 'none';
-  if (hudCache.carBtn !== carState) { hudCache.carBtn = carState; carBtn.textContent = G.inCar ? 'EXIT' : 'CAR'; carBtn.classList.toggle('glow', carState === 'near'); carBtn.classList.toggle('dim', carState === 'none'); }
+  if (hudCache.carBtn !== carState) { hudCache.carBtn = carState; carBtn.textContent = G.inCar ? 'EXIT' : 'CAR'; carBtn.classList.toggle('glow', carState === 'near'); carBtn.classList.toggle('dim', carState === 'none'); carBtn.classList.toggle('hidden', carState === 'none'); }   // only shown when it does something
+  if (trayOpen && performance.now() - trayT > 5000) setTray(false);
   const cOn = G.combo >= 2 && G.time - G.comboT < 4;
   setStyle('combo', 'opacity', cOn ? '1' : '0');
   if (cOn) { setText('combo-n', 'x' + G.combo); setText('combo-mul', '$×' + +comboMul().toFixed(2)); setStyle('combo-fill', 'width', Math.max(0, 1 - (G.time - G.comboT) / 4) * 100 + '%'); }
@@ -2301,9 +2303,10 @@ function localPlay() {
   show('yt-wrap'); $('yt-wrap').classList.add('mini'); setText('yt-title', '♪ ' + f.name.replace(/\.[^.]+$/, '').slice(0, 44));
 }
 function localStop() { if (RADIOX.local) RADIOX.local.pause(); }
+function radioPill(on) { $('yt-pill').classList.toggle('hidden', !on); if (on) hide('yt-wrap'); }
 function applyStation(i, viaUser) {
-  RADIOX.station = i; save.station = i;
-  if (i === 0) { localStop(); if (RADIOX.ytFailed) radioFallback('YouTube unavailable'); else startYT(); }
+  RADIOX.station = i; save.station = i; radioPill(false);
+  if (i === 0) { localStop(); if (RADIOX.ytFailed) radioFallback('YouTube unavailable'); else if (input.touchMode && !viaUser) { stopYT(); SFX.setMusic(false); radioPill(true); } else startYT(); }   // phones: wait for a tap (keeps the HUD clear, and the tap lets audio start)
   else if (i === 1) { stopYT(); SFX.setMusic(false); if (viaUser || RADIOX.files.length) localPlay(); else { show('yt-wrap'); $('yt-wrap').classList.add('mini'); setText('yt-title', 'MY MUSIC · press R to pick files'); } }
   else { stopYT(); localStop(); SFX.setMusic(false); hide('yt-wrap'); }
 }
@@ -3641,6 +3644,11 @@ bindTap('btn-reset', () => {
   hide('screen-pause'); hide('hud'); startAttract(); show('screen-title');
 });
 bindTap('tb-car', () => toggleCar());
+// action tray: tap the menu button to open/close; it closes itself 5 s after the last tap
+let trayOpen = false, trayT = 0;
+function setTray(on) { trayOpen = on; trayT = performance.now(); $('tb-tray').classList.toggle('closed', !on); $('tb-menu').classList.toggle('open', on); $('tb-menu').setAttribute('aria-expanded', on ? 'true' : 'false'); }
+bindTap('tb-menu', () => setTray(!trayOpen));
+$('tb-tray').addEventListener('pointerdown', () => { trayT = performance.now(); }, true);
 { const fb = $('tb-fire'); fb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); SFX.resume(); input.fireHeld = true; }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) fb.addEventListener(t, () => { input.fireHeld = false; }); }
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas) { G.lockFailed = false; if (!lockHinted) { lockHinted = true; toast('Mouse captured · Esc releases it and pauses'); } } else if (R3 && G.running && !G.attract && !G.paused && !input.touchMode && G.player && !G.player.dead) togglePause(); });
 bindTap('tb-dash', () => { input.dashQ = true; });
@@ -3654,6 +3662,8 @@ bindTap('btn-music', () => { radio(1); $('btn-music').textContent = 'Radio: ' + 
 bindTap('btn-playlist', () => setRadioPlaylist());
 bindTap('btn-sens', () => { cycleSens(); $('btn-sens').textContent = sensLabel(); });
 bindTap('yt-skip', () => { if (RADIOX.station === 0 && RADIOX.yt) { try { RADIOX.yt.nextVideo(); } catch (e) {} } else if (RADIOX.station === 1 && RADIOX.files.length) { RADIOX.idx = (RADIOX.idx + 1) % RADIOX.files.length; localPlay(); } });
+bindTap('yt-pill', () => { radioPill(false); startYT(); });
+bindTap('yt-min', () => { stopYT(); radioPill(true); });
 bindTap('yt-hide', () => { applyStation(2, true); toast('📻 Radio off (R in a car to turn it back on)'); });
 { const sb = $('tb-swap'); let swT = 0, swTimer = null; sb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); SFX.resume(); swT = performance.now(); swTimer = setTimeout(() => { swTimer = null; openWheel(); }, 320); }); for (const t of ['pointerup', 'pointercancel']) sb.addEventListener(t, (e) => { e.preventDefault(); if (swTimer) { clearTimeout(swTimer); swTimer = null; if (!G.wheel) cycleWeapon(1); } }); }
 bindTap('weapon', () => cycleWeapon(1));
