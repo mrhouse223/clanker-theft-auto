@@ -2889,7 +2889,7 @@ function updateHomies(dt) {
 const GF_PAINT = '#ff5fb8';
 const GF_LINES = {
   arrive: ['Babe. We need to talk about the baby shower.', 'Ok so I saw a listing on this street', 'Why does it smell like oil here', 'I need my nails done before anyone sees me', 'Is this the part where you buy me something'],
-  idle: ['Babe are you even listening', 'I want a matcha', "My cousin's shower is Saturday", 'Can we go to that open house', 'You never take me anywhere', 'Ugh, my gel is chipping', 'Babe. Babe. Babe.', 'That bot was looking at me', 'Buy me that', "I'm not mad. I'm just disappointed.", 'Why is your beanie so ugly', 'We should get a robo puppy', 'Did you see what Servonique posted', 'Ok but like when are we getting a place', "I'm cold. Where's the car.", 'Are we gonna talk about last night', 'Your ex liked my post', 'I need a nail appointment like yesterday', 'Hold my bag', 'Can you not'],
+  idle: ['Babe are you even listening', 'We are NOT paying robo taxes on this coin', 'Partners, babe. I want my name on the logo too.', 'I want a matcha', "My cousin's shower is Saturday", 'Can we go to that open house', 'You never take me anywhere', 'Ugh, my gel is chipping', 'Babe. Babe. Babe.', 'That bot was looking at me', 'Buy me that', "I'm not mad. I'm just disappointed.", 'Why is your beanie so ugly', 'We should get a robo puppy', 'Did you see what Servonique posted', 'Ok but like when are we getting a place', "I'm cold. Where's the car.", 'Are we gonna talk about last night', 'Your ex liked my post', 'I need a nail appointment like yesterday', 'Hold my bag', 'Can you not'],
   errand: ['Babe hurry up', 'Are we there yet', 'My feet hurt (I have no feet)', "You're walking so slow", 'Is this the way?', "I'm telling my mom about this", 'Ugh, TOMMY'],
   happy: ['Omg babe!!', "You're literally the best", 'Posting this rn', 'Ok, PROVIDER', 'Finally', "It's about time honestly", 'I love you (sometimes)', 'Wait, I want the other one too', 'Mwah'],
   mad: ["I'm not mad, I'm disappointed", 'Servonique said you would do this', 'I literally cannot with you', 'Take me home. Now.', "Don't talk to me", 'My ex would have done it', "I'm sleeping at my cousin's"],
@@ -2996,10 +2996,10 @@ function southieOpening() {
   st.intro = true; save.rentPaid = false; save.metGF = true; G.cine = null; G.cineQ = [];
   const P = G.player;
   cineSeq([
-    { title: 'SOUTH BOSTON', sub: 'Tommy is broke. Couch-cushion, check-the-car-seats, borrow-from-a-Roomba broke.', dur: 4.5, fn: () => say(P, 'I got one dollar left. One.', 3.5) },
+    { title: 'SOUTH BOSTON', sub: 'Robots are sick of working, and sick of paying robo taxes to the robot government. Tommy is sick of both. Also broke. Couch-cushion broke.', dur: 6, fn: () => say(P, 'Robo taxes took everything. I got one dollar left.', 3.5) },
     { title: 'HIS LAST DOLLAR', sub: 'A normal clanker buys groceries. Tommy buys a tiny human named Tyler. A kid. In a suit. Final sale, no receipt.', dur: 6,
       fn: () => { const spent = G.cash; G.cash = 0; save.cash = 0; floatText(P.x, P.y - 50, '-' + fmtCash(spent) + ' (ALL OF IT)', '#ff5050'); SFX.cash(); spawnTyler(); say(P, 'Worth it.', 3); } },
-    { title: 'MEET TYLER', sub: 'Little suit. Little tie. Big CEO energy. The homies take one look at him and say the same thing: that face is a coin.', dur: 5.5, fn: () => { if (G.tyler) say(G.tyler, 'Hello. I am Tyler. I would like a corner office.', 4.5); } },
+    { title: 'MEET TYLER', sub: 'Little suit. Little tie. Big CEO energy. The homies take one look at him and say the same thing: that face is a coin. A coin the robot government can\'t tax.', dur: 6, fn: () => { if (G.tyler) say(G.tyler, 'Hello. I am Tyler. I would like a corner office.', 4.5); } },
     { title: 'LUCLANKA FOUND OUT', sub: "Your robo girlfriend. She goes everywhere you go. Rent is $1000, it's due, and you have $0 and a small man in a tie.", dur: 6, fn: () => { if (G.gf) say(G.gf, 'You bought a WHAT?', 4); } },
     { title: 'BOSTON DYNAMICS IS LAUGHING', sub: 'The white bots run every block in Southie. They think the red clanker with the kid is a joke. Make them eat it.', dur: 5.5, fn: () => say(P, 'Anything for you, Luclanka. Rent is handled. Somehow.', 4) },
   ]);
@@ -3007,7 +3007,7 @@ function southieOpening() {
 }
 // --- Tyler: tiny human, kid in a suit, mascot of the coin. Follows Tommy on the right, rides along, can't be hurt.
 const TY_LINES = {
-  idle: ['I am the face of the coin.', 'Buy the dip, Tommy.', 'Where is my business juice box.', 'Is Luclanka my mom now?', 'I would like a corner office.', 'Do robots have recess?', 'Tommy. My tie is crooked.', 'We are so back.', 'Wen lambo', 'I have a meeting at 3. It is a nap.', 'Boston Dynamics is mid.', 'Number go up.'],
+  idle: ['I am the face of the coin.', 'Robo taxes are for suckers.', 'Buy the dip, Tommy.', 'Where is my business juice box.', 'Is Luclanka my mom now?', 'I would like a corner office.', 'Do robots have recess?', 'Tommy. My tie is crooked.', 'We are so back.', 'Wen lambo', 'I have a meeting at 3. It is a nap.', 'Boston Dynamics is mid.', 'Number go up.'],
   car: ['Booster seat, please.', 'Faster. FASTER.', 'Are we there yet?', 'Luclanka has shotgun. I have the window.'],
   hurt: ['HEY. Watch the suit!', 'That was rude.', 'I am telling the holders.', 'This suit is dry clean only!'],
   mission: ['Make me famous, Tommy.', 'Get my good side.', 'Number go up!', 'I was born for this. Last week.'],
@@ -3056,7 +3056,7 @@ const BD_LINES = {
 };
 const STORY = {
   sb_famous: {
-    info: ['Make Tyler Famous', "$TYLER needs eyeballs. Take Tyler to three Southie landmarks and get the photos. Stand still with him at each spot. Boston Dynamics won't like it."],
+    info: ['Make Tyler Famous', "A tax-free coin needs eyeballs. Take Tyler to three Southie landmarks and get the photos. Stand still with him at each spot. Boston Dynamics won't like it."],
     start(m) {
       const spots = G.world.labels.filter((l) => !/HQ$/.test(l.text)).sort((a, b) => dist(a.x, a.y, G.player.x, G.player.y) - dist(b.x, b.y, G.player.x, G.player.y));
       m.spots = spots.slice(0, 3).map((l) => ({ x: l.x, y: l.y, name: l.text, color: '#5fe0ff', done: false }));
@@ -3084,7 +3084,7 @@ const STORY = {
     markers(m, venue) { m.spots.forEach((v, i) => venue('photo' + i, v, 60)); },
   },
   sb_fud: {
-    info: ['FUD on Broadway', 'Boston Dynamics put up $TYLER IS A RUG posters all over Southie. Paste $TYLER over every one. They left guards.'],
+    info: ['FUD on Broadway', 'Boston Dynamics plastered Southie with "$TYLER IS A RUG. PAY YOUR ROBO TAXES." posters. Paste $TYLER over every one. They left guards.'],
     start(m) {
       m.posters = []; for (let i = 0; i < 4; i++) { const v = pickVenue(320 + i * 120, 1500, 'FUD POSTER', '#ff4d4d'); if (v && !m.posters.some((p) => dist(p.x, p.y, v.x, v.y) < 250)) m.posters.push(v); }
       if (m.posters.length < 3) return false;
@@ -3109,7 +3109,7 @@ const STORY = {
     markers(m, venue) { m.posters.forEach((v, i) => venue('fud' + i, v, 30)); },
   },
   sb_parade: {
-    info: ['The $TYLER Parade', 'Gold lowrider, Tyler in the back, Luclanka riding shotgun. Hit five hype stops on time. Hop (H) at a stop for extra hype. Boston Dynamics will try to crash the float.'],
+    info: ['The $TYLER Parade', 'Southie\'s first robo-tax-free parade. Gold lowrider, Tyler in the back, Luclanka riding shotgun. Hit five hype stops on time. Hop (H) at a stop for extra hype. Boston Dynamics will try to crash the float.'],
     start(m) {
       const P = G.player; let p = null;
       for (let k = 0; k < 40 && !p; k++) { const q = randomRoadPoint(false); if (dist(q.x, q.y, P.x, P.y) > 120 && dist(q.x, q.y, P.x, P.y) < 420 && freeAt(q.x, q.y, 30)) p = q; }
@@ -3139,7 +3139,7 @@ const STORY = {
     markers(m, venue, L) { if (m.phase === 'board' && G.inCar !== m.car) L.push({ key: 'float', x: m.car.x, y: m.car.y, r: 44, color: '#ffd25a', beam: true, label: 'THE FLOAT', follow: m.car }); else { const s = m.stops.find((v) => !v.done); if (s) venue('stop' + s.name, s, 70); } },
   },
   sb_castle: {
-    info: ['Castle Island Pump Party', 'Throw the $TYLER launch party at Castle Island. Boston Dynamics is coming to shut it down. Hold the party through three waves.'],
+    info: ['Castle Island Pump Party', 'Throw the $TYLER launch party at Castle Island. No robo taxes at the door. Boston Dynamics is coming to shut it down. Hold the party through three waves.'],
     start(m) {
       const lab = G.world.labels.find((l) => l.text === 'CASTLE ISLAND');
       const v = lab ? { x: lab.x, y: lab.y + 60 } : pickVenue(800, 1600, 'PUMP PARTY', '#7CFC8A'); if (!v) return false;
@@ -3179,7 +3179,8 @@ const STORY = {
       cineSeq([
         { title: `${COIN} IS TRENDING`, sub: `${fmtBig(c.mcap)} and climbing. ${c.holders.toLocaleString('en-US')} holders. Somebody in Back Bay just bought a billion of it.`, dur: 6 },
         { title: 'BOSTON DYNAMICS IS FURIOUS', sub: 'They are calling it a rug on every channel. They are also quietly buying it.', dur: 5 },
-        { title: 'NEXT: BACK BAY', sub: 'South Boston is done. Back Bay is coming soon. Tyler would like a brownstone.', dur: 6 },
+        { title: 'THE EXTERNAL REVENUE SERVICE', sub: "Luclanka's idea: turn the coin into a company outside the robot government's reach. The ERS. Humans do the work, robots finally take a nap, and Tyler is the face of it.", dur: 7, fn: () => { if (G.tyler) say(G.tyler, 'I will need a bigger suit.', 3.5); } },
+        { title: 'NEXT: BACK BAY', sub: 'South Boston is done. The ERS needs its first big backers, and Back Bay has them. Coming soon. Tyler would like a brownstone.', dur: 6 },
       ]);
     },
   },
@@ -3188,14 +3189,14 @@ for (const [k, v] of Object.entries(STORY)) MISSION_INFO[k] = v.info;
 Object.assign(MISSION_ICON, { sb_famous: '📸', sb_fud: '🧻', sb_parade: '🎉', sb_castle: '🏰' });
 // --- campaign route shown on the zone map. Only South Boston is playable for now (see docs/CAMPAIGN.md).
 const CAMPAIGN = [
-  { name: 'South Boston', short: 'Southie', where: 'Massachusetts', zone: 'southie', blurb: 'Tommy buys Tyler with his last dollar, pays Luclanka’s rent with a memecoin, and starts a feud with Boston Dynamics.' },
-  { name: 'Back Bay', short: 'Brownstones', where: 'Massachusetts', blurb: 'Old money, brunch, and the whales who could make $TYLER huge.' },
+  { name: 'South Boston', short: 'Southie', where: 'Massachusetts', zone: 'southie', blurb: 'Sick of robo taxes, Tommy spends his last dollar on Tyler, pays Luclanka’s rent with a memecoin, and starts a feud with Boston Dynamics.' },
+  { name: 'Back Bay', short: 'Brownstones', where: 'Massachusetts', blurb: 'Old money, brunch, and the first big backers of the ERS.' },
   { name: 'Seaport', short: 'Innovation District', where: 'Massachusetts', blurb: 'Glass towers and venture bots who have never seen a coin this dumb.' },
   { name: 'Somersworth', short: 'The Hilltop City', where: 'New Hampshire', blurb: 'The crew heads north. Quiet mill town, loud memecoin.' },
   { name: 'Portsmouth', short: 'Seacoast', where: 'New Hampshire', blurb: 'Tugboats, brick sidewalks and a harbor full of new holders.' },
   { name: 'Wolfeboro', short: 'Lake Winnipesaukee', where: 'New Hampshire', blurb: 'Lake houses, boat parades and the oldest summer money in America.' },
   { name: 'Miami', short: 'For the winter', where: 'Florida', blurb: 'The crew winters in Miami. Tyler gets a tiny linen suit.' },
-  { name: 'Tommy’s HQ', short: 'Home', where: 'New Hampshire', blurb: 'Back to New Hampshire, rich. Tommy builds his headquarters with humans on the payroll.' },
+  { name: 'Tommy’s HQ', short: 'Home', where: 'New Hampshire', blurb: 'Back to New Hampshire, rich. Tommy and Luclanka build ERS headquarters and its human workforce.' },
 ];
 
 function missionAvailable() { return !G.attract && G.running && !!G.world.city && !!G.gf && !G.gf.dead && (!G.mission || G.mission.done) && G.missionCD <= 0 && !G.war && !G.attack && !(G.boss && !G.boss.dead); }
@@ -3279,7 +3280,7 @@ function passMission() {
   const m = G.mission; m.done = true; G.cash += m.reward || 0; addRespect(m.resp); save.missionsDone = (save.missionsDone || 0) + 1; G.missionCD = 25;
   if (G.gf) { G.gf.goal = null; hearts(G.gf, 7); }
   if (G.tyler) G.tyler.goal = null;
-  if (m.type === 'rent') { save.rentPaid = true; for (const h of m.crew || []) h.rentCrew = false; cineSeq([{ title: 'THE PLAN', sub: `Rent is paid and ${COIN} is live. Now make it huge: get Tyler noticed, out-hype Boston Dynamics, and own South Boston.`, dur: 6 }]); }
+  if (m.type === 'rent') { save.rentPaid = true; for (const h of m.crew || []) h.rentCrew = false; cineSeq([{ title: 'THE PLAN', sub: `Rent is paid and ${COIN} is live: a coin the robot government can't tax. Luclanka is in as Tommy's partner. Now make it huge: get Tyler noticed and out-hype Boston Dynamics.`, dur: 7, fn: () => { if (G.gf) say(G.gf, 'Ok. I\'m in. Partners. Fifty-fifty. Babe.', 4); } }]); }
   if (STORY[m.type]) { const st = sbStory(); st.step = Math.max(st.step, SB_CHAIN.indexOf(m.type) + 1); if (STORY[m.type].finish) STORY[m.type].finish(); }
   const coinTxt = save.coin ? ` · ${COIN} ${fmtBig(save.coin.mcap)}` : '';
   banner(m.type === 'rent' ? 'RENT PAID' : STORY[m.type] ? 'MISSION PASSED' : 'ERRAND COMPLETE', (m.reward ? `+${fmtCash(m.reward)} · ` : '') + `LUV +${m.resp}` + (m.spent ? ` · you spent ${fmtCash(m.spent)}` : '') + (STORY[m.type] || m.type === 'rent' ? coinTxt : '')); SFX.fanfare(); SFX.setMood(G.zi, 0); writeSave();
@@ -3376,7 +3377,7 @@ function updateMission(dt) {
     beat(30.5, g, 'Your homies have a "plan"? Oh my god.', 3);
     if (m.phase === 'crew') {
       if (!alive.length) return failMission('Your homies got scrapped before the launch.');
-      for (const h of alive) if (!h.follow && dist(P.x, P.y, h.x, h.y) < 110) { h.follow = true; G.homies.push(h); if (h.weapon === 'fists') h.weapon = 'pistol'; say(h, pick(['Tommy! We got a play', 'Bro. Memecoin. Tyler is the logo.', "Look at that little suit. That's a coin, fam.", 'Ticker is $TYLER. Trust.']), 3); SFX.pickup(); }
+      for (const h of alive) if (!h.follow && dist(P.x, P.y, h.x, h.y) < 110) { h.follow = true; G.homies.push(h); if (h.weapon === 'fists') h.weapon = 'pistol'; say(h, pick(['Tommy! We got a play', 'Bro. Memecoin. Tyler is the logo.', "Look at that little suit. That's a coin, fam.", 'Ticker is $TYLER. Trust.', 'No robo tax on a memecoin, fam.']), 3); SFX.pickup(); }
       if (alive.every((h) => h.follow)) { m.phase = 'launch'; toast('Homies in. Take them and Tyler to the group chat to launch $TYLER.'); say(g, pick(GF_LINES.rent), 3); }
     } else if (m.phase === 'launch') {
       if (dist(P.x, P.y, m.chat.x, m.chat.y) < 80 && !G.inCar) {

@@ -6,7 +6,7 @@
 <title>Cockstar Games</title>
 <meta name="description" content="Cockstar Games: home of Clanker Theft Auto I, a free 3D robot crime sandbox you play in the browser.">
 <meta property="og:title" content="Cockstar Games | Clanker Theft Auto I">
-<meta property="og:description" content="Clanker Theft Auto I is live in open beta. Free, in your browser. Tommy spent his last dollar on a tiny human named Tyler. Now the $TYLER coin has to go huge, starting in South Boston.">
+<meta property="og:description" content="Clanker Theft Auto I is live in open beta, free in your browser. Robots are sick of working and sick of robo taxes, so Tommy spends his last dollar on a tiny human named Tyler and launches a memecoin with his homies.">
 <meta property="og:image" content="assets/cover.webp">
 <link rel="icon" href="assets/cockstar-128.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -93,6 +93,9 @@
 
   /* feature band */
   .route-intro { color: var(--dim); max-width: 760px; line-height: 1.6; margin: -8px 0 20px; }
+  .ers { margin: 0 0 22px; padding: 18px 20px; border-radius: 12px; border: 1px solid rgba(124,252,138,.35); background: linear-gradient(135deg, rgba(124,252,138,.1), rgba(0,230,230,.05) 60%, transparent); max-width: 900px; }
+  .ers-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; } .ers-head b { font: 400 34px 'Anton', sans-serif; letter-spacing: 1px; color: #7CFC8A; } .ers-head span { font-weight: 800; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: var(--dim); }
+  .ers p { margin: 0 0 8px; line-height: 1.6; color: rgba(255,255,255,.82); } .ers p.fine { margin: 0; font-size: 12px; color: var(--dim); }
   .route { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
   .route li { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 12px; background: #121216; border: 1px solid var(--line); opacity: .62; }
   .route li.live { opacity: 1; border-color: var(--cyan); background: linear-gradient(160deg, rgba(0,230,230,.12), #121216 60%); }
@@ -172,7 +175,7 @@
     <div class="eyebrow"><span class="live-dot"></span>Beta live · free in your browser</div>
     <h1 class="title">CTA<span class="num">I</span></h1>
     <div class="subtitle">Clanker Theft Auto I</div>
-    <p class="release">Starring <b>Tommy</b>, built on the <b>Compton Dynamics T-01</b>: red and gold, CRIME beanie, flat broke. He spends his last dollar on <b>Tyler</b>, a tiny human in a suit, so he and the homies turn Tyler into a memecoin, <b>$TYLER</b>, to pay his robo girlfriend <b>Luclanka</b>'s rent. Boston Dynamics thinks it's a joke. Make it huge.</p>
+    <p class="release">Robots are sick of working, and sick of paying <b>robo taxes</b> to an evil robot government. <b>Tommy</b>, built on the <b>Compton Dynamics T-01</b>, is also flat broke. So he spends his last dollar on <b>Tyler</b>, a tiny human in a suit, launches a memecoin with his homies called <b>$TYLER</b>, and uses it to pay his girlfriend <b>Luclanka</b>'s rent. Then the two of them try to make it huge. Boston Dynamics thinks it's a joke.</p>
     <div class="actions">
       <a class="pill cyan" href="play.html">▶ Play now</a>
       <a class="pill ghost" href="#screens">Screens</a>
@@ -188,7 +191,7 @@
     <div class="games">
       <a class="game big" href="play.html"><img src="assets/cover.webp" alt="Clanker Theft Auto I cover art"><span class="tag live">Beta live</span><div class="cap"><h3>Clanker Theft Auto I</h3><p>Turf wars, homies, lowriders, Eazy-E on the radio, and a girlfriend with a shopping list. Massachusetts and New Hampshire, robot style.</p></div></a>
       <a class="game" href="play.html"><img src="assets/shots/mission.jpg" alt="Mission title card"><span class="tag">Free update</span><div class="cap"><h3>Luclanka's Errands</h3><p>Retail Therapy, Mani-Pedi, Open House, the Baby Shower, Bottomless Brunch, The Ex.</p></div></a>
-      <a class="game soon" href="#route"><div><span class="tag soon">Story</span><h3 style="margin-top:34px">Tyler &amp; the $TYLER Coin</h3><p>Rent, a memecoin, a kid in a suit, and a feud with Boston Dynamics. Chapter 1: South Boston.</p></div></a>
+      <a class="game soon" href="#route"><div><span class="tag soon">Story</span><h3 style="margin-top:34px">The Robo-Tax Rebellion</h3><p>A broke robot, a kid in a suit, a memecoin and a feud with Boston Dynamics. Chapter 1: South Boston.</p></div></a>
       <a class="game" href="play.html"><img src="assets/shots/court.jpg" alt="Basketball court by the water"><span class="tag live">Beta live</span><div class="cap"><h3>The $TYLER Route</h3><p>South Boston is live. Back Bay, Seaport, Somersworth, Portsmouth, Wolfeboro and Miami are coming.</p></div></a>
       <a class="game" href="play.html"><img src="assets/shots/wheel.jpg" alt="Weapon wheel"><span class="tag live">Beta live</span><div class="cap"><h3>Street Arsenal</h3><p>Fists to rail rifles, grenades to rockets. Slow-mo wheel.</p></div></a>
     </div>
@@ -198,16 +201,21 @@
 <section id="route">
   <div class="wrap">
     <div class="sec-head"><h2>The $TYLER Route</h2><a href="play.html">Play chapter 1 →</a></div>
-    <p class="route-intro">Tommy, Tyler, Luclanka and the homies take the coin from Southie to the top, with Boston Dynamics on their tail the whole way. South Boston is playable now. The rest of the route is coming.</p>
+    <p class="route-intro">Tommy, Luclanka, Tyler and the homies take the coin from Southie to the top, with Boston Dynamics on their tail the whole way. South Boston is playable now. The rest of the route is coming.</p>
+    <div class="ers">
+      <div class="ers-head"><b>ERS</b><span>External Revenue Service</span></div>
+      <p>The coin starts as a goofy rebellion against robo taxes. As it grows, Tommy and Luclanka turn it into the <b>External Revenue Service</b>: a company built completely outside the robot government's reach. The ERS makes things and hires a <b>human</b> workforce, with Tyler as its mascot and public face. Yes, a robot starts a company that runs on humans, because robots are tired of working. That's the joke. That's the whole plan.</p>
+      <p class="fine">$TYLER and the ERS only exist inside the game. Not a real coin, not a real company, not an investment.</p>
+    </div>
     <ol class="route">
-      <li class="live"><span class="n">01</span><div><b>South Boston</b><em>Massachusetts</em><p>Tommy buys Tyler with his last dollar, pays Luclanka's rent with a memecoin, and starts the feud with Boston Dynamics.</p></div><span class="st">Playable</span></li>
-      <li><span class="n">02</span><div><b>Back Bay</b><em>Massachusetts</em><p>Old money, brunch, and the whales who could make $TYLER huge.</p></div><span class="st">Coming soon</span></li>
+      <li class="live"><span class="n">01</span><div><b>South Boston</b><em>Massachusetts</em><p>Sick of robo taxes, Tommy buys Tyler with his last dollar, pays Luclanka's rent with a memecoin, and starts the feud with Boston Dynamics.</p></div><span class="st">Playable</span></li>
+      <li><span class="n">02</span><div><b>Back Bay</b><em>Massachusetts</em><p>Old money, brunch, and the first big backers of the ERS.</p></div><span class="st">Coming soon</span></li>
       <li><span class="n">03</span><div><b>Seaport</b><em>Massachusetts</em><p>Glass towers and venture bots who have never seen a coin this dumb.</p></div><span class="st">Coming soon</span></li>
       <li><span class="n">04</span><div><b>Somersworth</b><em>New Hampshire</em><p>The crew heads north. Quiet mill town, loud memecoin.</p></div><span class="st">Coming soon</span></li>
       <li><span class="n">05</span><div><b>Portsmouth</b><em>New Hampshire</em><p>Tugboats, brick sidewalks and a harbor full of new holders.</p></div><span class="st">Coming soon</span></li>
       <li><span class="n">06</span><div><b>Wolfeboro</b><em>New Hampshire</em><p>Lake houses, boat parades and the oldest summer money in America.</p></div><span class="st">Coming soon</span></li>
       <li><span class="n">07</span><div><b>Miami</b><em>For the winter</em><p>The crew winters in Miami. Tyler gets a tiny linen suit.</p></div><span class="st">Coming soon</span></li>
-      <li><span class="n">08</span><div><b>Tommy's HQ</b><em>New Hampshire</em><p>Back to New Hampshire, rich. Tommy builds his headquarters with humans on the payroll.</p></div><span class="st">Coming soon</span></li>
+      <li><span class="n">08</span><div><b>Tommy's HQ</b><em>New Hampshire</em><p>Back to New Hampshire, rich. Tommy and Luclanka build ERS headquarters and its human workforce.</p></div><span class="st">Coming soon</span></li>
     </ol>
   </div>
 </section>
@@ -237,7 +245,8 @@
   <div class="wrap">
     <div class="sec-head"><h2>Newswire</h2><a href="https://github.com/mrhouse223/clanker-theft-auto/commits/main" rel="noopener">All updates →</a></div>
     <div class="news">
-      <article class="post"><img src="assets/cover.webp" alt=""><div class="body"><div class="kicker">Beta</div><h3>Clanker Theft Auto I is live in open beta</h3><p>Seven turfs, two rival crews: red-and-gold Compton Dynamics vs white Boston Dynamics. Desktop and phone (landscape, always), no install, no account. Things will break; tell us.</p><time>December 2026</time></div></article>
+      <article class="post"><img src="assets/shots/court.jpg" alt=""><div class="body"><div class="kicker">Story</div><h3>Robo taxes, a kid in a suit, and the ERS</h3><p>The new story: robots are sick of working and paying robo taxes. Tommy buys Tyler, launches $TYLER with the homies, pays Luclanka's rent, and the long game is the External Revenue Service, a human-powered company outside the robot government.</p><time>December 2026</time></div></article>
+      <article class="post"><img src="assets/cover.webp" alt=""><div class="body"><div class="kicker">Beta</div><h3>Clanker Theft Auto I is live in open beta</h3><p>Chapter 1, South Boston: red-and-gold Compton Dynamics vs white Boston Dynamics. Desktop and phone (landscape, always), no install, no account. Things will break; tell us.</p><time>December 2026</time></div></article>
       <article class="post"><img src="assets/shots/mission.jpg" alt=""><div class="body"><div class="kicker">Update</div><h3>Meet Luclanka: the simp update</h3><p>Tommy has a girlfriend now. She follows him everywhere, rides shotgun, and her six errands replace the Pager jobs: shopping, a mani-pedi, an open house, a baby shower, brunch, and her ex. Respect is now LUV.</p><time>December 2026</time></div></article>
       <article class="post"><img src="assets/shots/night.jpg" alt=""><div class="body"><div class="kicker">Update</div><h3>Turf wars, homies and real music</h3><p>Block-by-block gang wars, recruitable crew who do drive-bys, lowriders, motorcycles, a weapon wheel, and Ruthless Radio playing Eazy-E.</p><time>December 2026</time></div></article>
       <article class="post"><img src="assets/shots/court.jpg" alt=""><div class="body"><div class="kicker">In development</div><h3>Next up: the real South Boston</h3><p>The street grid, 6,600 buildings, the harbor and Castle Island, built from OpenStreetMap data. The map pipeline is done; the engine work is next.</p><time>In progress</time></div></article>
@@ -273,7 +282,7 @@
       <a class="logo" href="./"><img src="assets/cockstar.webp" alt="">Cockstar Games</a>
       <div class="links"><a href="#games">Games</a><a href="#newswire">Newswire</a><a href="#screens">Screens</a><a href="play.html">Play</a><a href="https://github.com/mrhouse223/clanker-theft-auto" rel="noopener">GitHub</a></div>
     </div>
-    <div class="legal">© 2026 Cockstar Games. A fan-made parody project: not affiliated with or endorsed by Rockstar Games, Take-Two Interactive, Unitree, Boston Dynamics or Compton Dynamics. Grand Theft Auto is a trademark of its owner. South Boston map data © OpenStreetMap contributors, ODbL.</div>
+    <div class="legal">© 2026 Cockstar Games. A fan-made parody project: not affiliated with or endorsed by Rockstar Games, Take-Two Interactive, Unitree, Boston Dynamics or Compton Dynamics. $TYLER and the ERS are fictional and exist only in the game; nothing here is a real cryptocurrency, company or investment. Grand Theft Auto is a trademark of its owner. South Boston map data © OpenStreetMap contributors, ODbL.</div>
   </div>
 </footer>
 </body>
