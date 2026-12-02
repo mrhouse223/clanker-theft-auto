@@ -642,7 +642,9 @@ function fire(r, isPlayer) {
   for (let i = 0; i < wp.pellets; i++) {
     const a = r.angle + (Math.random() - 0.5) * wp.spread * (npc ? 2 : steady) + (npc ? (Math.random() - 0.5) * (r.kind === 'boss' ? 0.14 : 0.24) : 0);
     const sp = wp.speed * (wp.pellets > 1 ? rand(0.85, 1.1) : 1);
-    G.bullets.push({ x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: wp.dmg * dmgMul * (npc && wk === 'rifle' ? 0.6 : 1), team: r.team, owner: r, life: (wp.range / wp.speed) * 1.1, rail: !!wp.pierce, rocket: !!wp.rocket, hits: null });
+    const b = { x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: wp.dmg * dmgMul * (npc && wk === 'rifle' ? 0.6 : 1), team: r.team, owner: r, life: (wp.range / wp.speed) * 1.1, rail: !!wp.pierce, rocket: !!wp.rocket, hits: null };
+    if (isPlayer && R3) { const A = G.inCar ? null : G.aim, h0 = G.inCar ? 30 : 46; b.h = h0; b.vh = A ? clamp((A.h - h0) / Math.max(40, dist(A.x, A.y, mx, my)), -1.6, 3) * sp : 0; }
+    G.bullets.push(b);
   }
   addP({ t: 'flash', x: mx, y: my, vx: 0, vy: 0, life: 0.06, max: 0.06, size: wp.pellets > 1 ? 18 : 12, a: r.angle });
   addP({ t: 'shell', x: r.x, y: r.y, vx: Math.cos(r.angle + 1.6) * rand(60, 120), vy: Math.sin(r.angle + 1.6) * rand(60, 120), life: 0.5, max: 0.5, rot: rand(0, TAU), vr: 20 });
@@ -670,6 +672,7 @@ function melee(r, wp, isPlayer) {
 }
 function damageRobot(t, dmg, src, kx = 0, ky = 0) {
   if (t.dead || dmg <= 0) return;
+  if (t.kind === 'player' && (G.cine || (G.cineQ && G.cineQ.length))) return;   // title cards: Tommy can't be hurt
   if (t.tyler) { t.flash = 0.1; if (t.sayT <= 0) say(t, pick(TY_LINES.hurt), 2); return; }   // Tyler is the mascot: untouchable
   if (src && src.kind === 'player' && t.kind !== 'player') G.hitMarkT = 0.12;
   if (t.kind === 'player') {
@@ -857,6 +860,7 @@ function lockMouse() {
 }
 document.addEventListener('pointerlockerror', () => { G.lockFailed = true; toast('Mouse capture blocked — free-look mode. Push the mouse to the screen edge to keep turning.'); });
 // Phones in portrait get the whole game rotated 90° (see resize()); map screen coords back into game space.
+const PITCH_MIN = -0.8, PITCH_MAX = 1.15;   // look up at rooftops/drones, down at your feet
 function evX(e) { return G.rot ? e.clientY : e.clientX; }
 function evY(e) { return G.rot ? window.innerWidth - e.clientX : e.clientY; }
 function evDX(e) { return G.rot ? (e.movementY || 0) : (e.movementX || 0); }
@@ -877,10 +881,10 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse' && G.wheel) { if (document.pointerLockElement) { G.wheel.cx += evDX(e); G.wheel.cy += evDY(e); wheelPick(G.wheel.cx, G.wheel.cy); } else wheelPick(evX(e) - SW / 2, evY(e) - SH / 2); return; }
-  if (e.pointerType === 'mouse') { if (R3 && G.running && !G.attract && !G.paused) { const k = (mouseLocked() ? 1 : 0.85) * G.sens; G.cam.yaw += evDX(e) * 0.0032 * k; G.cam.pitch = clamp(G.cam.pitch + evDY(e) * 0.0022 * k, -0.12, 0.7); if (e.movementX || e.movementY) G.cam.lookT = G.time; input.mouse.inside = true; } input.mouse.x = evX(e); input.mouse.y = evY(e); if (input.touchMode) { input.touchMode = false; setTouchUI(false); } return; }
+  if (e.pointerType === 'mouse') { if (R3 && G.running && !G.attract && !G.paused) { const k = (mouseLocked() ? 1 : 0.85) * G.sens; G.cam.yaw += evDX(e) * 0.0032 * k; G.cam.pitch = clamp(G.cam.pitch + evDY(e) * 0.0022 * k, PITCH_MIN, PITCH_MAX); if (e.movementX || e.movementY) G.cam.lookT = G.time; input.mouse.inside = true; } input.mouse.x = evX(e); input.mouse.y = evY(e); if (input.touchMode) { input.touchMode = false; setTouchUI(false); } return; }
   for (const st of [input.move, input.aim]) {
     if (st.id !== e.pointerId) continue;
-    if (R3 && st === input.aim) { G.cam.yaw += (evX(e) - st.x) * 0.008; G.cam.pitch = clamp(G.cam.pitch + (evY(e) - st.y) * 0.004, -0.12, 0.7); G.cam.lookT = G.time; st.x = evX(e); st.y = evY(e); continue; }
+    if (R3 && st === input.aim) { G.cam.yaw += (evX(e) - st.x) * 0.008; G.cam.pitch = clamp(G.cam.pitch + (evY(e) - st.y) * 0.004, PITCH_MIN, PITCH_MAX); G.cam.lookT = G.time; st.x = evX(e); st.y = evY(e); continue; }
     let dx = evX(e) - st.ox, dy = evY(e) - st.oy; const d = Math.hypot(dx, dy);
     if (d > STICK_R) { st.ox += (dx / d) * (d - STICK_R); st.oy += (dy / d) * (d - STICK_R); dx = evX(e) - st.ox; dy = evY(e) - st.oy; }
     st.x = evX(e); st.y = evY(e); st.dx = dx / STICK_R; st.dy = dy / STICK_R;
@@ -1032,7 +1036,13 @@ function updatePlayer(dt) {
   if (R3) {
     const wantFire = input.touchMode ? !!input.fireHeld : (input.mouse.down || (!!k.Space && !G.inCar));
     if (input.touchMode && !wantFire && mag > 0.15 && !G.inCar) P.angle += angDiff(P.angle, Math.atan2(my, mx)) * Math.min(1, dt * 12);
-    else if (!G.debugNoAim) P.angle = aimAssist(G.cam.yaw, input.touchMode ? 0.55 : 0.07);
+    else if (!G.debugNoAim) {
+      const A = !input.touchMode && !G.inCar ? aimSolve() : null;
+      if (A && dist(A.x, A.y, P.x, P.y) > 30) {
+        G.aim = A; P.angle = Math.atan2(A.y - P.y, A.x - P.x); G.assistTarget = A.hit;
+        if (!A.hit) { const a2 = aimAssist(P.angle, 0.05), tg = G.assistTarget; if (tg) { const th = G.drones.includes(tg) ? DRONE_H : 38 * (tg.scale || 1); if (Math.abs(th - A.h) < 70) { P.angle = a2; G.aim = { x: tg.x, y: tg.y, h: th, hit: tg }; } } }   // light assist, only if you're already aiming near its height
+      } else { P.angle = aimAssist(G.cam.yaw, input.touchMode ? 0.55 : 0.07); const tg = G.assistTarget; G.aim = tg ? { x: tg.x, y: tg.y, h: G.drones.includes(tg) ? DRONE_H : 38 * (tg.scale || 1), hit: tg } : null; }
+    }
     firing = wantFire;
   } else if (input.touchMode) {
     const a = input.aim, am = Math.hypot(a.dx, a.dy);
@@ -1343,6 +1353,8 @@ function updateBullets(dt) {
     if (b.rocket && Math.random() < 0.8) addP({ t: 'smoke', x: b.x, y: b.y, vx: rand(-12, 12), vy: rand(-12, 12), life: 0.6, max: 0.6, size: 6, color: 'rgba(200,200,200,' });
     const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
     let bestT = b.air ? 2 : rayWalls(b.x, b.y, nx, ny), hit = null, hitType = null;
+    const hb = b.vh !== undefined, nh = hb ? b.h + b.vh * dt : 0, hAt = (t) => b.h + (nh - b.h) * t;
+    if (hb && nh < 0 && b.h >= 0) { const tg = b.h / (b.h - nh); if (tg < bestT) { bestT = tg; hitType = 'g'; } }
     if (b.air && b.life < 0.75) { const wt = rayWalls(b.x, b.y, nx, ny); if (wt < bestT) bestT = wt; }
     for (const r of G.robots) {
       if (r.dead || r === b.owner || r.team === b.team || r.riding || (b.hits && b.hits.includes(r))) continue;
@@ -1350,14 +1362,14 @@ function updateBullets(dt) {
       if (r.kind === 'player' && G.inCar) continue;
       if (b.team === 'police' && r.kind !== 'player') continue;
       if (Math.abs(r.x - b.x) > 140 && Math.abs(r.x - nx) > 140) continue;
-      const t = segCircle(b.x, b.y, nx, ny, r.x, r.y, r.rad + 2); if (t >= 0 && t < bestT) { bestT = t; hit = r; hitType = 'r'; }
+      const t = segCircle(b.x, b.y, nx, ny, r.x, r.y, r.rad + 2); if (t >= 0 && t < bestT && (!hb || (hAt(t) >= -2 && hAt(t) <= BOT_H * r.scale + 4))) { bestT = t; hit = r; hitType = 'r'; }
     }
     for (const c of G.cars) {
       if (b.owner && G.inCar === c && (b.owner.kind === 'player' || b.owner.riding || isCD(b.owner))) continue;
       if (Math.abs(c.x - b.x) > 160) continue;
-      for (const [cx, cy] of c.circles()) { const t = segCircle(b.x, b.y, nx, ny, cx, cy, c.h * 0.55); if (t >= 0 && t < bestT) { bestT = t; hit = c; hitType = 'c'; } }
+      for (const [cx, cy] of c.circles()) { const t = segCircle(b.x, b.y, nx, ny, cx, cy, c.h * 0.55); if (t >= 0 && t < bestT && (!hb || hAt(t) <= CAR_H)) { bestT = t; hit = c; hitType = 'c'; } }
     }
-    if (b.team !== 'police') for (const d of G.drones) { const t = segCircle(b.x, b.y, nx, ny, d.x, d.y, 18); if (t >= 0 && t < bestT) { bestT = t; hit = d; hitType = 'd'; } }
+    if (b.team !== 'police') for (const d of G.drones) { const t = segCircle(b.x, b.y, nx, ny, d.x, d.y, 18); if (t >= 0 && t < bestT && (!hb || Math.abs(hAt(t) - DRONE_H) < 26)) { bestT = t; hit = d; hitType = 'd'; } }
     const hx = lerp(b.x, nx, Math.min(bestT, 1)), hy = lerp(b.y, ny, Math.min(bestT, 1));
     if (b.rail) addP({ t: 'tracer', x: b.x, y: b.y, x2: hx, y2: hy, vx: 0, vy: 0, life: 0.35, max: 0.35 });
     if (bestT <= 1) {
@@ -1365,10 +1377,10 @@ function updateBullets(dt) {
       if (hitType === 'r') { damageRobot(hit, b.dmg, b.owner, b.vx * 0.06, b.vy * 0.06); if (b.rail) { (b.hits = b.hits || []).push(hit); b.x = hx; b.y = hy; continue; } }
       else if (hitType === 'c') { damageCar(hit, b.dmg * 0.7, b.owner); sparks(hx, hy, 4, '#fff'); SFX.hit(svol(hx, hy) * 0.5); if (b.team === 'police' && hit === G.inCar) {} }
       else if (hitType === 'd') { damageDrone(hit, b.dmg, b.owner); }
-      else { sparks(hx, hy, 3, '#ddd', 140); addP({ t: 'smoke', x: hx, y: hy, vx: 0, vy: -10, life: 0.4, max: 0.4, size: 5, color: 'rgba(180,180,180,' }); }
-      b.life = 0; b.hx = hx; b.hy = hy; continue;
+      else { sparks(hx, hy, 3, '#ddd', 140); addP({ t: 'smoke', x: hx, y: hy, vx: 0, vy: -10, life: 0.4, max: 0.4, size: 5, color: 'rgba(180,180,180,' }); if (hitType === 'g') addDecal({ x: hx, y: hy, r: 2.5, type: 'scorch', rot: 0 }); }
+      b.life = 0; b.hx = hx; b.hy = hy; if (hb) b.h = hAt(Math.min(bestT, 1)); continue;
     }
-    b.x = nx; b.y = ny; b.life -= dt;
+    b.x = nx; b.y = ny; b.life -= dt; if (hb) b.h = nh;
     if (b.rocket && b.life <= 0) explode(b.x, b.y, 110, b.dmg, b.owner);
   }
 }
@@ -1473,7 +1485,7 @@ function updateCamera(dt) {
       if (!mouseLocked() && !input.touchMode && input.mouse.inside !== false) {
         const ox = (input.mouse.x - SW / 2) / (SW / 2), oy = (input.mouse.y - SH / 2) / (SH / 2), dz = 0.55;
         if (Math.abs(ox) > dz) { cam.yaw += Math.sign(ox) * ((Math.abs(ox) - dz) / (1 - dz)) * 2.6 * dt; cam.lookT = G.time; }
-        if (Math.abs(oy) > 0.7) cam.pitch = clamp(cam.pitch + Math.sign(oy) * ((Math.abs(oy) - 0.7) / 0.3) * 1.2 * dt, -0.12, 0.7);
+        if (Math.abs(oy) > 0.7) cam.pitch = clamp(cam.pitch + Math.sign(oy) * ((Math.abs(oy) - 0.7) / 0.3) * 1.2 * dt, PITCH_MIN, PITCH_MAX);
       }
       const c = G.inCar;
       if (c && c.speed > 60 && G.time - cam.lookT > 1.2) { cam.yaw += angDiff(cam.yaw, c.angle) * (1 - Math.exp(-2.5 * dt)); cam.pitch += (0.2 - cam.pitch) * (1 - Math.exp(-1.5 * dt)); }
@@ -2091,6 +2103,7 @@ function updateHUD() {
   setText('weapon-ammo', G.inCar ? (G.inCar.type.toUpperCase() + ' · ' + Math.round(Math.abs(G.inCar.speed) * 0.12) + ' MPH') : wp.melee ? '∞' : (G.ammo[G.weapon] || 0) + '');
   const z = G.zone; const obj = territoryObjective();
   setText('objective', obj);
+  updateMissionBox();
   setStyle('objective', 'borderColor', (G.mission && !G.mission.done) ? '#ffd25a' : G.war || G.attack ? '#ff4d4d' : z.gang.color);
   { const tier = respectTier(), lo = RESPECT_TIERS[tier][0], hi = tier < RESPECT_TIERS.length - 1 ? RESPECT_TIERS[tier + 1][0] : lo + 1; setStyle('rs-fill', 'width', clamp((G.respect - lo) / (hi - lo), 0, 1) * 100 + '%'); setText('rs-text', 'LUV · ' + RESPECT_TIERS[tier][1].toUpperCase()); setText('homies', G.homies.length ? `CREW ${G.homies.length}/${Math.max(homieCap(), G.homies.length)}` : ''); }
   const bossOn = G.boss && !G.boss.dead;
@@ -2201,7 +2214,7 @@ function setupZone(idx, attract) {
   if (!attract) placeBolts();
   for (const st of G.world.stores) if (st.stages) st.dancers = st.stages.map(([x, y], i) => { const d = new Robot(x, y, 'civ', { kind: 'civ', paint: ['#ff4fd8', '#b35cff', '#e8b923'][i % 3] }); d.ph = i * 2.1; return d; });
   buildMinimap();
-  G.cam.yaw = Math.PI / 2; G.cam.pitch = 0.18;
+  G.cam.yaw = Math.PI / 2; G.cam.pitch = 0.1;
   if (R3) R3.buildZone();
   SFX.setMood(idx, 0);
 }
@@ -3066,7 +3079,7 @@ const STORY = {
         } else m.poseT = Math.max(0, m.poseT - dt);
       }
     },
-    objective(m) { const s = m.spots.find((v) => !v.done), i = m.spots.filter((v) => v.done).length + 1; return s ? `MAKE TYLER FAMOUS · photo ${i}/${m.spots.length}: ${s.name} · stand still with Tyler` : 'MAKE TYLER FAMOUS'; },
+    objective(m) { const s = m.spots.find((v) => !v.done), i = m.spots.filter((v) => v.done).length + 1; return { title: 'MAKE TYLER FAMOUS', step: [Math.min(i, m.spots.length), m.spots.length], task: s ? `Photo shoot at ${s.name}` : 'Done', detail: m.poseT > 0 ? `Hold still... ${Math.max(0, 3 - m.poseT).toFixed(1)}s` : 'Walk into the blue ring with Tyler and stand still for 3 seconds.', timer: Math.ceil(m.timeLeft) + 's' }; },
     target(m) { const s = m.spots.find((v) => !v.done); return s && { x: s.x, y: s.y, color: s.color }; },
     markers(m, venue) { m.spots.forEach((v, i) => venue('photo' + i, v, 60)); },
   },
@@ -3091,7 +3104,7 @@ const STORY = {
         }
       } else m.tagT = Math.max(0, m.tagT - dt);
     },
-    objective(m) { const left = m.posters.filter((v) => !v.done).length; return `FUD ON BROADWAY · paste ${COIN} over ${left} Boston Dynamics poster${left === 1 ? '' : 's'} · hold still`; },
+    objective(m) { const done = m.posters.filter((v) => v.done).length; return { title: 'FUD ON BROADWAY', step: [Math.min(done + 1, m.posters.length), m.posters.length], task: `Paste ${COIN} over the FUD POSTER`, detail: m.tagT > 0 ? `Pasting... ${Math.max(0, 1.8 - m.tagT).toFixed(1)}s` : 'Stand on the red ring and hold still. Boston Dynamics guards are nearby.', timer: Math.ceil(m.timeLeft) + 's' }; },
     target(m) { const s = m.posters.find((v) => !v.done); return s && { x: s.x, y: s.y, color: s.color }; },
     markers(m, venue) { m.posters.forEach((v, i) => venue('fud' + i, v, 30)); },
   },
@@ -3121,7 +3134,7 @@ const STORY = {
         if (n === 3) say(G.gf, 'Babe I am literally on the float. This is my moment.', 3);
       }
     },
-    objective(m) { if (m.phase === 'board') return `${COIN} PARADE · get in the gold lowrider (Tyler and Luclanka ride along)`; const n = m.stops.filter((v) => v.done).length; return `${COIN} PARADE · hype stop ${Math.min(n + 1, m.stops.length)}/${m.stops.length} · H to hop at a stop · ${Math.ceil(m.timeLeft)}s`; },
+    objective(m) { const N = m.stops.length + 1; if (m.phase === 'board') return { title: `THE ${COIN} PARADE`, step: [1, N], task: 'Get in the gold lowrider (E)', detail: 'Tyler and Luclanka hop in with you.' }; const n = m.stops.filter((v) => v.done).length; return { title: `THE ${COIN} PARADE`, step: [Math.min(n + 2, N), N], task: `Drive the float to HYPE STOP ${Math.min(n + 1, m.stops.length)}`, detail: 'Drive through the yellow ring. Press H at a stop to hop for extra hype.', timer: Math.ceil(m.timeLeft) + 's' }; },
     target(m) { if (m.phase === 'board' && G.inCar !== m.car) return { x: m.car.x, y: m.car.y, color: '#ffd25a' }; const s = m.stops.find((v) => !v.done); return s && { x: s.x, y: s.y, color: s.color }; },
     markers(m, venue, L) { if (m.phase === 'board' && G.inCar !== m.car) L.push({ key: 'float', x: m.car.x, y: m.car.y, r: 44, color: '#ffd25a', beam: true, label: 'THE FLOAT', follow: m.car }); else { const s = m.stops.find((v) => !v.done); if (s) venue('stop' + s.name, s, 70); } },
   },
@@ -3157,7 +3170,7 @@ const STORY = {
         }
       }
     },
-    objective(m) { if (m.phase === 'go') return 'PUMP PARTY · bring Tyler and Luclanka to Castle Island'; return `PUMP PARTY · Boston Dynamics wave ${m.wave}/3 · ${m.members.filter((r) => !r.dead).length} left · stay at the party`; },
+    objective(m) { if (m.phase === 'go') return { title: 'CASTLE ISLAND PUMP PARTY', step: [1, 4], task: 'Bring Tyler and Luclanka to Castle Island', detail: 'Get out of the car at the green ring.' }; const left = m.members.filter((r) => !r.dead).length; return { title: 'CASTLE ISLAND PUMP PARTY', step: [Math.min(m.wave + 1, 4), 4], task: `Hold the party: Boston Dynamics wave ${Math.max(1, m.wave)}/3`, detail: left ? `${left} Boston Dynamics left. Scrap them and stay inside the green ring.` : 'Next wave incoming. Stay at the party.' }; },
     target(m) { return { x: m.party.x, y: m.party.y, color: '#7CFC8A' }; },
     markers(m, venue, L) { L.push({ key: 'party', x: m.party.x, y: m.party.y, r: m.phase === 'go' ? 60 : 300, color: '#7CFC8A', beam: m.phase === 'go', big: m.phase !== 'go', label: m.phase === 'go' ? 'PUMP PARTY' : null }); },
     finish() {
@@ -3407,6 +3420,13 @@ function missionObjective() {
   if (m.type === 'openhouse') { if (m.phase === 'go') return `OPEN HOUSE · take her to the showing · ${t}s`; const rm = m.rooms.find((r) => !r.done); return m.phase === 'tour' ? `OPEN HOUSE · tour the ${rm ? rm.name : 'house'} · ${t}s` : `OPEN HOUSE · deposit ${fmtCash(m.price)} at the sign · ${t}s`; }
   if (m.type === 'shower') { const left = m.items.filter((i) => !i.done); return left.length ? `BABY SHOWER · pick up ${left.map((i) => i.name.toLowerCase()).join(', ')} · ${t}s` : `BABY SHOWER · get to the party · ${t}s`; }
   if (m.type === 'brunch') return m.phase === 'go' ? `BRUNCH · take her to brunch · ${fmtCash(m.price)} · ${t}s` : m.phase === 'eat' ? `BRUNCH · ${Math.ceil(Math.max(0, 12 - m.wait))}s of mimosas · ${t}s` : `PHOTO OP · ${m.spot.name} · stand still with her · ${t}s`;
+  if (m.type === 'rent') { const sp = m.shills.find((v) => !v.done), T = RENT_TITLE;
+    const O = { crew: [1, 'Round up your 2 homies', 'They are under the red YOUR HOMIES marker. Just walk up to them.'],
+      launch: [2, 'Launch $TYLER at THE GROUP CHAT', 'Stand in the blue ring for 4 seconds with your homies and Tyler.'],
+      shill: [3, `Shill $TYLER at ${sp ? sp.name : 'the next spot'}`, `Walk into the ring with your crew. $TYLER is at ${fmtBig(m.mcap)}. Boston Dynamics will try to dump on it.`],
+      cashout: [4, `Cash out ${fmtCash(m.bag)} at THE EXCHANGE`, 'Sell just enough for rent. The crew holds the rest.'],
+      pay: [5, 'Clankmo $1000 to Madaclank', "Stand next to Luclanka so she sees you send her roommate the rent."] }[m.phase];
+    return { title: T, step: [O[0], 5], task: O[1], detail: O[2] }; }
   if (m.type === 'rent') { const sp = m.shills.find((v) => !v.done), cap = ' · $TYLER ' + fmtBig(m.mcap);
     return "PAY LUCLANKA'S RENT ($1000) · " + ({ crew: '1/5 round up your homies', launch: '2/5 launch $TYLER with your homies and Tyler at the group chat', shill: `3/5 shill it: ${sp ? sp.name : ''}` + cap, cashout: `4/5 cash out ${fmtCash(m.bag)} at the exchange`, pay: '5/5 Clankmo $1000 to Madaclank, her roommate (stand with Luclanka)' })[m.phase]; }
   if (STORY[m.type]) return STORY[m.type].objective(m);
@@ -3451,6 +3471,33 @@ function updateTerritory(dt) {
   updateWar(dt); updateAttacks(dt); updateIncome(dt); updateHomies(dt); updateGF(dt); updateTyler(dt); updateMission(dt); buildMarkers();
   if (G.cine) { G.cine.t -= dt; if (G.cine.t <= 0) { G.cine = null; nextCine(); } }
 }
+// ---- the mission box: what you're doing, which step, what to do next, where it is
+const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+function objParts(o) {
+  if (!o) return null; if (typeof o === 'object') return o;
+  const parts = String(o).split(' · '), title = parts.shift(), out = { title, task: '', detail: '' };
+  const rest = []; for (const p of parts) { const m = /^(\d+)\/(\d+) (.*)$/.exec(p); if (m && !out.step) { out.step = [+m[1], +m[2]]; out.task = m[3]; } else if (/^\d+s$/.test(p)) out.timer = p; else rest.push(p); }
+  if (!out.task) out.task = rest.shift() || ''; out.detail = rest.join(' · ');
+  out.task = out.task.charAt(0).toUpperCase() + out.task.slice(1); return out;
+}
+function updateMissionBox() {
+  const m = G.mission, live = m && !m.done, P = G.player; let o = null;
+  if (live) o = objParts(missionObjective());
+  else if (missionAvailable() && !G.cine) {
+    const nt = nextMissionType();
+    o = { title: 'NEXT JOB', task: (MISSION_INFO[nt] ? MISSION_INFO[nt][0] : 'Luclanka wants something'), detail: input.touchMode ? 'Walk up to Luclanka or Tyler and tap TALK.' : 'Walk up to Luclanka or Tyler and press B.', next: true };
+  }
+  const box = $('mission-box'), on = !!o && !G.cine && !(P && P.dead);
+  if (hudCache.mbOn !== on) { hudCache.mbOn = on; box.classList.toggle('hidden', !on); $('objective').classList.toggle('hidden', on); }
+  if (!on) return;
+  setText('mb-title', o.title); setText('mb-step', o.step ? `STEP ${o.step[0]}/${o.step[1]}` : o.next ? 'TALK (B)' : 'MISSION');
+  setText('mb-task', o.task);
+  let where = ''; const tgt = live ? missionTarget() : (G.gf && !G.gf.riding ? { x: G.gf.x, y: G.gf.y } : null);
+  if (tgt && P) { const d = dist(P.x, P.y, tgt.x, tgt.y), rel = angDiff(G.cam.yaw, Math.atan2(tgt.y - P.y, tgt.x - P.x)); where = d < 70 ? 'You are here' : `${ARROWS[((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8]} ${Math.round(d * 0.05)}m`; }
+  setText('mb-where', where); setText('mb-detail', [o.detail, o.timer ? '⏱ ' + o.timer : ''].filter(Boolean).join('   '));
+  const n = o.step ? o.step[1] : 0, k = o.step ? o.step[0] : 0, key = n + ':' + k;
+  if (hudCache.mbSteps !== key) { hudCache.mbSteps = key; const el = $('mb-steps'); el.textContent = ''; for (let i = 1; i <= n; i++) { const d = document.createElement('i'); d.className = i < k ? 'done' : i === k ? 'now' : ''; el.appendChild(d); } }
+}
 function territoryObjective() {
   const z = G.zone;
   const mo = missionObjective(); if (mo) return mo;
@@ -3472,6 +3519,20 @@ function bakeGround(size) {
   try { drawGround({ x0: -1e5, y0: -1e5, x1: 1e5, y1: 1e5 }, () => true, () => true); } finally { ctx = saved; }
   return c;
 }
+const BOT_H = 72, CAR_H = 40, DRONE_H = 70;
+function aimSolve() {
+  const ray = R3 && R3.aimRay ? R3.aimRay() : null; if (!ray) return null;
+  const P = G.player, hl = Math.hypot(ray.dx, ray.dy) || 1e-6; let t = 1800, hit = null;
+  if (ray.dh < -1e-4) t = Math.min(t, -ray.oh / ray.dh);                              // ground
+  const wt = rayWalls(ray.ox, ray.oy, ray.ox + ray.dx * t, ray.oy + ray.dy * t); if (wt < 1) t *= wt;   // buildings
+  for (const r of G.robots) {
+    if (r.dead || r === P || r.riding || r.tyler || r.gf || isCD(r)) continue;
+    const ct = segCircle(ray.ox, ray.oy, ray.ox + ray.dx * t, ray.oy + ray.dy * t, r.x, r.y, r.rad + 3); if (ct < 0 || ct > 1) continue;
+    const tt = ct * t, h = ray.oh + ray.dh * tt; if (h >= -2 && h <= BOT_H * r.scale + 4) { t = tt; hit = r; }
+  }
+  for (const d of G.drones) { const ct = segCircle(ray.ox, ray.oy, ray.ox + ray.dx * t, ray.oy + ray.dy * t, d.x, d.y, 20); if (ct < 0 || ct > 1) continue; const tt = ct * t, h = ray.oh + ray.dh * tt; if (Math.abs(h - DRONE_H) < 24) { t = tt; hit = d; } }
+  void hl; return { x: ray.ox + ray.dx * t, y: ray.oy + ray.dy * t, h: Math.max(0, ray.oh + ray.dh * t), hit };
+}
 function aimAssist(base, cone) {
   const P = G.player; let best = null, bs = cone;
   for (const r of G.robots) {
@@ -3481,7 +3542,7 @@ function aimAssist(base, cone) {
     if (da < bs && los(P.x, P.y, r.x, r.y)) { bs = da; best = r; }
   }
   for (const d of G.drones) { const dd = dist(P.x, P.y, d.x, d.y); if (dd > 520) continue; const da = Math.abs(angDiff(base, Math.atan2(d.y - P.y, d.x - P.x))); if (da < bs) { bs = da; best = d; } }
-  return best ? Math.atan2(best.y - P.y, best.x - P.x) : base;
+  G.assistTarget = best; return best ? Math.atan2(best.y - P.y, best.x - P.x) : base;
 }
 function drawCompass(tgt, s) {
   const P = G.player, on = s.vis && s.x > 30 && s.x < SW - 30 && s.y > 60 && s.y < SH - 30;
@@ -3513,10 +3574,10 @@ function draw3DExtras(P) {
   }
   // crosshair
   if (P && !P.dead && !(G.inCar && WEAP[G.weapon].melee)) {
-    const s = worldToScreen(P.x + Math.cos(P.angle) * 380, P.y + Math.sin(P.angle) * 380, 40);
+    const A = !G.inCar && G.aim, s = A ? worldToScreen(A.x, A.y, A.h) : worldToScreen(P.x + Math.cos(P.angle) * 380, P.y + Math.sin(P.angle) * 380, 40);
     if (s.vis && G.hitMarkT > 0) { G.hitMarkT -= G.rdt || 0.016; const k = 10 + (0.12 - G.hitMarkT) * 60; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2.5; ctx.beginPath(); for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { ctx.moveTo(s.x + dx * 5, s.y + dy * 5); ctx.lineTo(s.x + dx * k, s.y + dy * k); } ctx.stroke(); }
     if (s.vis) {
-      const locked = Math.abs(angDiff(P.angle, G.cam.yaw)) > 0.01;
+      const locked = A ? !!A.hit : Math.abs(angDiff(P.angle, G.cam.yaw)) > 0.01;
       ctx.strokeStyle = locked ? '#ff4d4d' : 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, locked ? 9 : 12, 0, TAU); ctx.stroke();
       ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3);
     }

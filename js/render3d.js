@@ -799,6 +799,7 @@ window.Render3D = function (api) {
   let SWp = 1, SHp = 1;
   function resize(w, h) { SWp = w; SHp = h; renderer.setSize(w, h, true); camera.aspect = w / h; camera.updateProjectionMatrix(); const s = h / 2 / Math.tan((camera.fov * Math.PI) / 360); ptsN.material.uniforms.scale.value = ptsA.material.uniforms.scale.value = s * renderer.getPixelRatio(); }
   const cpos = new THREE.Vector3(), clook = new THREE.Vector3(), v3 = new THREE.Vector3();
+  const aimRay = { ok: false, ox: 0, oy: 0, oh: 0, dx: 1, dy: 0, dh: 0 };
   let camInit = false, sKk = 1, sTx = 0, sTy = 0, sInit = false, sCar = 0;
   function placeCamera(dt) {
     const c = G.cam;
@@ -812,10 +813,23 @@ window.Render3D = function (api) {
       if (!sInit || (P.x - sTx) ** 2 + (P.y - sTy) ** 2 > 400 * 400) { sTx = P.x; sTy = P.y; sKk = 1; sCar = car ? 1 : 0; sInit = true; }   // first frame or teleport (respawn, new zone): snap
       const kf = 1 - Math.exp(-(car ? 14 : 40) * dt); sTx += (P.x - sTx) * kf; sTy += (P.y - sTy) * kf;
       tx = sTx; ty = sTy;
-      const yaw = c.yaw, pitch = c.pitch;
+      const yaw = c.yaw, pitch = clamp(c.pitch, -0.12, 0.7);   // car / transition framing keeps the old range
       sCar += ((car ? 1 : 0) - sCar) * (1 - Math.exp(-8 * dt));                                   // ease the on-foot <-> car framing
       const dist = 205 + 55 * sCar, height = 92 - 12 * sCar, side = 30 * (1 - sCar);
       const fx = Math.cos(yaw), fy = Math.sin(yaw), rx = -fy, ry = fx;
+      if (!car && sCar < 0.02) {
+        // on foot: true orbit around a shoulder pivot. The screen centre ray is exactly the aim ray.
+        const ph = 58, cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), px = tx + rx * side, py = ty + ry * side;
+        let D = dist; if (sp < 0) D = Math.min(D, (ph - 10) / -sp);                       // looking up: slide in so the camera stays above ground
+        let cx = px - fx * cp * D, cy = py - fy * cp * D;
+        const t = api.rayWalls(px, py, cx, cy); let kk = 1;
+        if (t < 1) kk = Math.max(0.18, t - 0.08);
+        sKk += (kk - sKk) * (1 - Math.exp(-(kk < sKk ? 45 : 7) * dt)); D *= sKk;
+        cx = px - fx * cp * D; cy = py - fy * cp * D; const ch = Math.max(8, ph + sp * D);
+        desired = new THREE.Vector3(cx, ch, cy);
+        look = new THREE.Vector3(px + fx * cp * 300, ph - sp * 300, py + fy * cp * 300);
+        aimRay.ox = cx; aimRay.oy = cy; aimRay.oh = ch; aimRay.dx = fx * cp; aimRay.dy = fy * cp; aimRay.dh = -sp; aimRay.ok = true;
+      } else {
       let cx = tx - fx * dist * Math.cos(pitch) + rx * side, cy = ty - fy * dist * Math.cos(pitch) + ry * side;
       const t = api.rayWalls(tx + rx * side * 0.5, ty + ry * side * 0.5, cx, cy);
       let kk = 1;
@@ -825,6 +839,8 @@ window.Render3D = function (api) {
       const ch = 62 + (height - 62 + dist * Math.sin(pitch) * 1.1) * kk;
       desired = new THREE.Vector3(cx, ch, cy);
       look = new THREE.Vector3(tx + fx * 90 + rx * side * 0.6, (58 - 24 * sCar) - pitch * 30, ty + fy * 90 + ry * side * 0.6);
+      aimRay.ok = false;
+      }
     }
     if (!camInit || G.attract) { cpos.lerp(desired, camInit ? 1 - Math.exp(-2 * dt) : 1); clook.lerp(look, camInit ? 1 - Math.exp(-2 * dt) : 1); camInit = true; }
     else { cpos.copy(desired); clook.copy(look); }
@@ -981,7 +997,8 @@ window.Render3D = function (api) {
     for (const b of G.bullets) {
       if (si >= MAXS || b.rocket || b.rail) continue;
       const ex = b.hx !== undefined ? b.hx : b.x, ey = b.hy !== undefined ? b.hy : b.y, sp = Math.hypot(b.vx, b.vy) || 1, len = 26;
-      tmpO.position.set(ex - (b.vx / sp) * len / 2, b.air ? 70 : 40, ey - (b.vy / sp) * len / 2); tmpO.rotation.set(0, -Math.atan2(b.vy, b.vx), 0); tmpO.scale.set(len, 1.6, 1.6); tmpO.updateMatrix();
+      const bh = b.h !== undefined ? b.h : b.air ? 70 : 40, tilt = b.vh ? Math.atan2(b.vh, sp) : 0;
+      tmpO.position.set(ex - (b.vx / sp) * len / 2, bh - Math.sin(tilt) * len / 2, ey - (b.vy / sp) * len / 2); tmpO.rotation.set(0, -Math.atan2(b.vy, b.vx), tilt); tmpO.scale.set(len, 1.6, 1.6); tmpO.updateMatrix();
       streaks.setMatrixAt(si, tmpO.matrix); streaks.setColorAt(si, tmpC.set(b.team === 'police' ? '#7fd4ff' : b.team === 'player' ? '#fff3a0' : '#ffb36b')); si++;
     }
     for (const p of G.particles) {
@@ -1069,5 +1086,5 @@ window.Render3D = function (api) {
     return dx * dx + dy * dy < 2600 * 2600;
   }
   function refreshGround() { if (!groundTex) return; groundTex.image = api.bakeGround(groundSize); groundTex.needsUpdate = true; }
-  return { buildZone, render, resize, project, inView, camera, scene, refreshGround };
+  return { buildZone, render, resize, project, inView, camera, scene, refreshGround, aimRay: () => (aimRay.ok ? aimRay : null) };
 };

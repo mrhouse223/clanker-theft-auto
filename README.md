@@ -35,6 +35,8 @@ Open http://localhost:8765 for the landing page or http://localhost:8765/play.ht
 - **Vices:** beer and liquor heal and buff punches but make you wobbly; cigarettes steady your aim; weed heals over time and burns off heat faster.
 - **World & lighting:** gradient sky dome with sun, moon and stars, day/night cycle with lit windows, street-lamp and neon bloom, colored neon lights, flashing cruiser lights, lightning in rainstorms, wet-road sheen, ACES tone mapping; rain and snow, 8 hidden golden bolts per turf, procedural G-funk soundtrack.
 - **Motion:** articulated walk cycles, head tracking, dash squash and FOV punch, car body roll/pitch and steering wheels, drift smoke, exhaust, speed lines, 3D shockwave rings, hit markers, death falls.
+- **Mission box:** the top of the screen shows the current mission, which step you're on, what to do next in plain words, and the direction and distance to it.
+- **Aim:** the crosshair is where you'll hit. Look up at rooftops and drones or down at your feet; shots travel to that height, so aiming over a bot's head misses.
 - **Camera:** third-person orbit that tracks the mouse 1:1 (no smoothing on the orbit, only on the follow point and wall pull-in); mouse sensitivity in Pause.
 - Progress (cash, weapons, upgrades, vices, bolts, liberated turfs) saves in the browser.
 

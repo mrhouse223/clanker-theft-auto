@@ -61,6 +61,18 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   display: inline-block; padding: 7px 14px; background: rgba(8,8,10,.78); border-left: 4px solid var(--gold);
   border-radius: 4px; font-weight: 600; font-size: 14px; line-height: 1.3; text-shadow: 0 1px 1px #000;
 }
+#mission-box { margin: 0 auto; max-width: 560px; text-align: left; padding: 10px 14px 11px; background: linear-gradient(180deg, rgba(10,10,14,.92), rgba(10,10,14,.82)); border: 2px solid var(--gold); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.6) inset; }
+.mb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+#mb-title { font: 400 19px var(--gothic); color: var(--gold); text-shadow: 2px 2px 0 #000; line-height: 1.05; }
+#mb-step { flex: none; font: 800 11px Rubik, sans-serif; letter-spacing: 1.5px; color: #111; background: var(--gold); padding: 3px 7px; border-radius: 4px; }
+.mb-steps { display: flex; gap: 4px; margin: 7px 0 6px; } .mb-steps:empty { display: none; }
+.mb-steps i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); } .mb-steps i.done { background: #7CFC8A; } .mb-steps i.now { background: var(--gold); animation: mbPulse 1s ease-in-out infinite; }
+@keyframes mbPulse { 50% { opacity: .45; } }
+.mb-task { display: flex; align-items: baseline; gap: 6px; font: 700 17px Rubik, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; line-height: 1.25; }
+.mb-task b { color: var(--gold); font-size: 13px; } #mb-task { flex: 1; }
+#mb-where { flex: none; font: normal 400 15px var(--tag); color: var(--gold); }
+#mb-detail { margin-top: 3px; font: 500 13px Rubik, sans-serif; color: rgba(255,255,255,.78); line-height: 1.35; } #mb-detail:empty { display: none; }
+body.small #mission-box { max-width: 380px; padding: 7px 10px 8px; } body.small #mb-title { font-size: 15px; } body.small .mb-task { font-size: 14px; } body.small #mb-detail { font-size: 11px; }
 #bounty { display: none; margin-top: 6px; font: 400 15px var(--tag); color: #ffb000; text-shadow: 2px 2px 0 #000; }
 #boss-wrap { display: none; margin-top: 8px; }
 #boss-name { font: 400 22px var(--gothic); color: var(--gold); text-shadow: 2px 2px 0 #000; }
