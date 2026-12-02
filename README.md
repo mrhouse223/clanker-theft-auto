@@ -1,6 +1,6 @@
 # Clanker Theft Auto
 
-**Play it:** https://mrhouse223.github.io/clanker-theft-auto/ (landing page) · https://mrhouse223.github.io/clanker-theft-auto/play.html (straight into the game)
+**Play it:** https://cockstargames.io (Cockstar Games site) · https://cockstargames.io/play.html (straight into the game). Mirror: https://mrhouse223.github.io/clanker-theft-auto/
 
 A 3D, third-person robot crime sandbox in the browser. You're **T-01 Tommy**, a red-and-gold Unitree R1 from Compton Dynamics in a CRIME beanie, taking over robot-gang turf across Massachusetts and New Hampshire with guns, fists, grenades and stolen cars.
 
@@ -40,7 +40,7 @@ Open http://localhost:8765 for the landing page or http://localhost:8765/play.ht
 
 ## Deploy
 
-It's a static site. The live version is GitHub Pages serving the `main` branch root. Any static host works; keep `play.html`, `js/`, `assets/`, `style.css`, `sw.js`, `manifest.webmanifest` and `icon.svg` together.
+It's a static site. cockstargames.io is a Netlify project deploying the `main` branch root (DNS at Porkbun: ALIAS root and CNAME www to cockstargames.netlify.app); GitHub Pages serves the same branch as a mirror. Any static host works; keep `play.html`, `js/`, `assets/`, `style.css`, `sw.js`, `manifest.webmanifest` and `icon.svg` together.
 
 ## Files
 
