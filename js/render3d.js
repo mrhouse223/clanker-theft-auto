@@ -398,7 +398,7 @@ window.Render3D = function (api) {
     black: lam('#15171b'), carbon: phong('#2a2d32', 90, '#9aa0a8'), joint: lam('#2a2c30'),
     visor: phong('#0a0c10', 140, '#9fb4ff', { side: THREE.DoubleSide }), tRed: phong('#c81922', 110, '#ffd0d0'), tGold: phong('#c49a3c', 90, '#fff2c0'),
     tBlack: lam('#111110'), amber: phong('#2a1a06', 80, '#ffd27a'), tri: lam('#e6e8ec', { emissive: '#cfe8ff', emissiveIntensity: 1.6 }),
-    triStock: lam('#f4f4f6', { emissive: '#ffffff', emissiveIntensity: 0.25 }), beanie: lam('#141414'), beanieDS: new THREE.MeshLambertMaterial({ color: '#141414', side: THREE.DoubleSide }), cream: lam('#f2f0ea'),
+    triStock: lam('#f4f4f6', { emissive: '#ffffff', emissiveIntensity: 0.25 }), beanie: lam('#141414'), beanieDS: new THREE.MeshLambertMaterial({ color: '#141414', side: THREE.DoubleSide }), cream: lam('#f2f0ea'), bow: lam('#ff2d95', { emissive: '#3a0a22' }), lips: lam('#d81b60'), purse: lam('#f1e3c6'),
     chrome: M.chrome, gun: M.gun, olive: M.olive, rail: M.rail, flash: M.flash,
   };
   // Merge the direct Mesh children of a rigid group by material -> one draw call per material per group.
@@ -424,9 +424,10 @@ window.Render3D = function (api) {
   function makeRobot(r) {
     const isP = r.kind === 'player', tommy = isP, g = new THREE.Group();
     const paintM = r.paint ? phong(r.paint, 50, '#ffffff') : null;
-    const isGang = r.kind === 'gang' || r.kind === 'boss';
+    const isGang = r.kind === 'gang' || r.kind === 'boss', gf = !!r.gf;
     let shell, panel, accent, joint, fist, shin, forearmM, thighM, shoulderM, discM, pelvisM, footM, soleM, upperArmM, kneeM;
-    if (tommy) { shell = RM.tRed; panel = RM.tRed; accent = RM.tRed; joint = RM.tBlack; fist = RM.tBlack; shin = RM.tRed; forearmM = RM.tRed; thighM = RM.tGold; shoulderM = RM.tGold; discM = RM.tRed; pelvisM = RM.tRed; footM = RM.tRed; soleM = RM.tBlack; upperArmM = RM.tGold; kneeM = RM.tBlack; }
+    if (gf) { const pink = paintM || phong('#ff5fb8', 50, '#ffffff'); shell = pink; panel = RM.white; accent = RM.white; joint = RM.joint; fist = RM.black; shin = pink; forearmM = RM.white; thighM = pink; shoulderM = RM.white; discM = RM.white; pelvisM = RM.white; footM = RM.white; soleM = pink; upperArmM = RM.white; kneeM = RM.white; }
+    else if (tommy) { shell = RM.tRed; panel = RM.tRed; accent = RM.tRed; joint = RM.tBlack; fist = RM.tBlack; shin = RM.tRed; forearmM = RM.tRed; thighM = RM.tGold; shoulderM = RM.tGold; discM = RM.tRed; pelvisM = RM.tRed; footM = RM.tRed; soleM = RM.tBlack; upperArmM = RM.tGold; kneeM = RM.tBlack; }
     else {
       const team = r.cop ? phong('#1f4fa8', 40, '#aac4ff') : isGang ? paintM : null;
       shell = r.kind === 'civ' && paintM ? paintM : RM.white;
@@ -482,13 +483,19 @@ window.Render3D = function (api) {
       const vis = mk(RGEO.visorWin, RM.visor, H, P(0, 6.6, 6.25)); vis.rotation.y = Math.PI / 2;
       box(RM.visor, H, [0, 3.4, 6.2], [1.6, 1.2, 0.3], [0, 0, 0]);                                      // central V point
       box(RM.black, H, [0, 1.6, 6.2], [3, 0.3, 0.2]);                                                   // mouth seam
-      const bandana = isGang && !r.cop;
+      const bandana = isGang && !r.cop && !gf;
       if (!bandana) { box(accent, H, [-1.6, 12.2, 5.6], [5.0, 1.2, 0.5], [0.75, 0, 0]); box(accent, H, [1.6, 12.2, 5.6], [5.0, 1.2, 0.5], [-0.75, 0, 0]); } // brow arrow legs
       for (const ry of [0, Math.PI]) { const w = mk(RGEO.crownWedge, accent, H, [-0.3, 7.5, 0], [6.15, 7.95, 6.45]); w.rotation.y = ry; }        // crown stripe hugging the dome
       mk(RGEO.tri, RM.white, H, P(0, 11.2, 6.1), [0.5, 0.45, 0.45]);                                    // white triangle cut-out
       for (const sx of [-1, 1]) { mk(RGEO.discZ, RM.navy, H, P(sx * 6.1, 8, -1), [2.3, 2.3, 0.9]); mk(RGEO.discZ, RM.black, H, P(sx * 6.55, 8, -1), [1.4, 1.4, 0.3]); } // ear discs
       if (bandana) { mk(RGEO.cylY, accent, H, P(0, 12.8, -0.5), [5.0, 1.7, 5.1]); box(accent, H, [0, 11.5, -5.2], [4, 6, 1.2], [0.5, 0, 0]); } // bandana
       if (r.cop) { mk(RGEO.cap, panel, H, P(0, 16.2, 0)); box(panel, H, [0, 14.8, 6.5], [12, 1, 6]); mk(RGEO.hex, RM.tGold, H, P(0, 16.5, 6.2), [0.3, 1.6, 1.6]); }
+      if (gf) {                                                                                            // Luclanka: bow, lashes, lips, hoops
+        box(RM.bow, H, [-4.4, 15.0, -0.8], [6.5, 4.2, 3], [0.6, 0, 0]); box(RM.bow, H, [4.4, 15.0, -0.8], [6.5, 4.2, 3], [-0.6, 0, 0]); mk(GEO.sphere, RM.bow, H, P(0, 14.4, -0.8), [2.2, 2.2, 2.2]);
+        for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) box(RM.black, H, [sx * (2.2 + i * 1.5), 10.7 + i * 0.25, 6.15], [0.5, 2.4, 0.3], [sx * -0.55, 0, 0]);
+        box(RM.lips, H, [0, 1.6, 6.35], [3.8, 1.2, 0.35]);
+        for (const sx of [-1, 1]) { const e = mk(RGEO.dring, RM.chrome, H, P(sx * 6.4, 5.0, -1), [1.7, 1.7, 1.7]); e.rotation.y = Math.PI / 2; }
+      }
     }
     // ---- arms
     o.arms = {};
@@ -507,6 +514,7 @@ window.Render3D = function (api) {
       else box(forearmM, el, [0, -10, 0], [7.5, 18, 7.8]);
       const f = box(fist, el, [0, -24, 1.5], [7.5, 9, 8]); mk(GEO.sphere, RM.black, el, P(0, -23.5, 5.6), [1.6, 1.6, 0.8]); box(fist, el, [sx * -2.2, -22, 5], [2.4, 3.5, 2.5]);
       if (r.heavy) mk(GEO.sphere, paintM || RM.navy, sh, [0, 2, 0], [7.5, 7, 7.5]);
+      if (gf && side === 'L') { box(RM.purse, el, [0, -16.5, 6], [5.2, 4.8, 2.6]); box(RM.chrome, el, [0, -13.4, 6], [3.2, 1.6, 0.5]); box(RM.chrome, el, [0, -16.5, 7.4], [1.2, 1.2, 0.3]); }
       o.arms[side] = { sh, el, fist: f };
     }
     o.pivL = o.arms.L.sh; o.pivR = o.arms.R.sh;
@@ -901,13 +909,13 @@ window.Render3D = function (api) {
     if (G.inCar && G.player && !WEAP[G.weapon].melee) { const m = miscMesh('driveby', () => { const s = new THREE.Mesh(GEO.box, M.gun); s.scale.set(22, 4, 4); return s; }); const a = G.player.angle; m.position.set(G.inCar.x + Math.cos(a) * 22, 28, G.inCar.y + Math.sin(a) * 22); m.rotation.y = -a; }
     for (const [pr, g] of propMeshes) if (pr.knocked && !g.userData.knocked) { g.userData.knocked = true; g.rotation.set(0, -(pr.dir || 0), -1.3); g.position.y = 2; }
     for (const mk of G.markers || []) {
-      const m = miscMesh('mk:' + mk.key, () => { const g = new THREE.Group(); const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: mk.color, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); g.add(ring); g.userData.ring = true; if (mk.beam) { const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: mk.color, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 150; g.add(beam); } return g; });
+      const m = miscMesh('mk:' + mk.key, () => { const g = new THREE.Group(); const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: mk.color, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); g.add(ring); g.userData.ring = true; if (mk.beam) { const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: mk.color, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 150; g.add(beam); g.userData.beam = beam; } if (mk.label) { const sp = textSprite(mk.label, { font: '"Permanent Marker", cursive', color: mk.color, glow: mk.color, size: 24 }); sp.position.y = 92; g.add(sp); } return g; });
       const pulse = 0.85 + Math.sin(G.time * 5) * 0.15, rr = mk.big ? mk.r : mk.r * pulse;
       m.position.set(mk.x, 2.5, mk.y); m.children[0].scale.set(rr, 1, rr); m.children[0].rotation.y = G.time * (mk.big ? 0.4 : 1.5);
-      if (m.children[1]) { m.children[1].scale.set(mk.big ? 6 : 1, 1, mk.big ? 6 : 1); m.children[1].material.opacity = 0.14 + Math.sin(G.time * 4) * 0.06; }
+      if (m.userData.beam) { m.userData.beam.scale.set(mk.big ? 6 : 1, 1, mk.big ? 6 : 1); m.userData.beam.material.opacity = 0.14 + Math.sin(G.time * 4) * 0.06; }
     }
     for (const p of G.particles) if (p.t === 'ring') { const f = Math.max(0, p.life / p.max); const m = miscMesh(p, () => new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))); const rr = p.size * (1.3 - f); m.position.set(p.x, 3, p.y); m.scale.set(rr, 1, rr); m.material.opacity = f * 0.9; m.userData.ring = true; }
-    for (const [k, m] of pools.misc) if (m.userData.stamp !== stamp) { scene.remove(m); if (m.userData.ring) m.traverse((c) => { if (c.isMesh) c.material.dispose(); }); pools.misc.delete(k); }
+    for (const [k, m] of pools.misc) if (m.userData.stamp !== stamp) { scene.remove(m); if (m.userData.ring) m.traverse((c) => { if (c.isMesh || c.isSprite) { if (c.material.map) c.material.map.dispose(); c.material.dispose(); } }); pools.misc.delete(k); }
     // streaks
     let si = 0;
     for (const b of G.bullets) {

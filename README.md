@@ -2,7 +2,7 @@
 
 **Play it:** https://cockstargames.io (Cockstar Games site) · https://cockstargames.io/play.html (straight into the game). Mirror: https://mrhouse223.github.io/clanker-theft-auto/
 
-A 3D, third-person robot crime sandbox in the browser. You're **T-01 Tommy**, a red-and-gold Unitree R1 from Compton Dynamics in a CRIME beanie, taking over robot-gang turf across Massachusetts and New Hampshire with guns, fists, grenades and stolen cars.
+A 3D, third-person robot crime sandbox in the browser. You're **T-01 Tommy**, a red-and-gold Unitree R1 from Compton Dynamics in a CRIME beanie, and you are a simp. Your robo girlfriend **Luclanka** follows you everywhere across Massachusetts and New Hampshire, and her errands are the missions: you pay for everything and earn LUV. The robot-gang turf wars, guns, fists, grenades and stolen cars are still there for the time in between.
 
 ## Run it
 
@@ -20,10 +20,11 @@ Open http://localhost:8765 for the landing page or http://localhost:8765/play.ht
 - **Combat:** fists, pistol, SMG, shotgun, rail rifle, rocket launcher, grenades, a dodge dash, drive-bys from cars, hit-stop and damage numbers, kill combos that multiply cash.
 - **Robots:** every bot is a Unitree R1 built to photo-measured proportions (egg helmet with the trapezoid visor, disc joints, V-chest, sneaker feet); Tommy wears the Compton Dynamics red/gold finish, gold faceplate and CRIME beanie. Articulated hips/knees/shoulders/elbows, and bots topple over when scrapped.
 - **Turf wars:** every city block is owned by the local gang. Scrap three of them on one block to start a war, hold the block through three waves and it turns Compton Dynamics red. Owned blocks pay income every minute, spawn your crew, and get attacked. Own half the city to draw out the boss.
-- **Respect & crew:** respect from kills, wars and missions ranks you Scrub → Legend and sets how many homies you can roll with. Press R near a crew member to recruit; they follow, fight, and do drive-bys from your car.
-- **Missions:** the Pager (yellow marker by the depot) hands out jobs with letterbox title cards: Tag Up (spray four walls), Drive-By, Repo Man, The Hit.
+- **Luclanka:** your pink robo girlfriend (bow, lashes, hoops, purse). She trails behind you, hides behind you in a shootout, rides shotgun, complains about your driving, cannot die, and has a line for everything. Shooting her or visiting Club Chrome costs LUV.
+- **LUV & crew:** LUV from errands, kills and wars ranks you Situationship → Boyfriend → Provider → Certified Simp → Mega Simp → Husband Material, and sets how many homies you can roll with. Press R near a crew member to recruit; they follow, fight, and do drive-bys from your car.
+- **Errands (missions):** walk up to Luclanka and press B. Letterbox title cards, timers, and your card: Retail Therapy (three boutiques, her picks), Mani-Pedi (hold her purse 25 s at the salon while the local set catcalls her), Open House (tour the rooms, put down a deposit), Servonique's Baby Shower (cake, balloons, gift, then get to the party), Bottomless Brunch (brunch, then a photo at a landmark), The Ex (he keeps texting her). Fail one and she is not happy.
 - **Vehicles:** sedans, hatches, pickups, vans, lowriders (bigger hop) and motorcycles (fast, crashes hurt). Hydrants spray when you hit them.
-- **Radio:** three procedural stations (G-Funk, boom bap, synthwave) plus off; R cycles them while driving.
+- **Radio:** Ruthless Radio (Eazy-E via an embedded YouTube playlist, swappable in Pause → Radio playlist), My Music (your own files), or off; R cycles them while driving. Procedural G-funk is the offline fallback.
 - **Weapon wheel:** hold Tab (or long-press SWAP) for a slow-motion radial weapon picker.
 - **Enemies:** regular gang bots, armored heavies, gang cars that roll up and unload crews, named bounty lieutenants, bosses.
 - **Heat:** police drones at low heat, State Patrol cruisers that chase and drop officers at 3★+.
@@ -44,7 +45,7 @@ It's a static site. cockstargames.io is a Netlify project deploying the `main` b
 
 ## Files
 
-- `js/game.js` also holds the territory/respect/homie/mission systems (search "territory, respect, homies, missions").
+- `js/game.js` also holds the territory/LUV/homie systems and Luclanka's AI and errands (search "territory, respect, homies, missions" and "Luclanka").
 - `js/zones.js`: zone data (grid layout, landmarks, gangs, colors, trash talk). Add a zone here.
 - `js/game.js`: simulation (world gen, AI, combat, cars, police, stores, vices, bounties, HUD) plus the 2D renderer.
 - `js/render3d.js`: the Three.js renderer. Reads the same simulation state and draws it in 3D.

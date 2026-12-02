@@ -215,7 +215,7 @@ const G = {
   cam: { x: 1600, y: 1600, zoom: 1, shake: 0, yaw: -Math.PI / 2, pitch: 0.22, lookT: -10 }, running: false, paused: true, attract: false,
   spawnT: 0, rivalT: 20, deadT: 0, hurtFlash: 0, saveT: 0, sirenT: 0, miniBase: null, bubbles: [],
   nades: [], grenades: 2, dashT: 0, dashCD: 0, dmgMul: 1, spdMul: 1, combo: 0, comboT: -10, hitStop: 0, tod: 0.4, weather: 'clear', weatherT: 60, wx: [],
-  corpses: [], turf: [], war: null, attack: null, attackT: 0, incomeT: 60, provoke: null, homies: [], mission: null, missionCD: 0, cine: null, markers: [], respect: 0, bounty: null, bountyT: 40, bolts: [], copT: 0, gangCarT: 30, statKills: 0, vices: {}, buffs: {}, store: null,
+  corpses: [], turf: [], war: null, attack: null, attackT: 0, incomeT: 60, provoke: null, homies: [], gf: null, mission: null, missionCD: 0, cine: null, markers: [], respect: 0, bounty: null, bountyT: 40, bolts: [], copT: 0, gangCarT: 30, statKills: 0, vices: {}, buffs: {}, store: null,
 };
 
 // ---------------------------------------------------------------- save
@@ -682,6 +682,7 @@ function damageRobot(t, dmg, src, kx = 0, ky = 0) {
   if (t.heavy) dmg *= 0.72;
   if (src && src.kind === 'player' && t.kind !== 'player') t.dmgAcc = (t.dmgAcc || 0) + dmg;
   t.hp -= dmg; t.flash = 0.1; t.vx += kx; t.vy += ky;
+  if (t.gf) { t.hp = Math.max(t.maxHp * 0.3, t.hp); gfHurt(t, src); }
   sparks(t.x, t.y, 4); SFX.hit(t.kind === 'player' ? 0.8 : svol(t.x, t.y) * 0.6);
   if (Math.random() < 0.3) addDecal({ x: t.x + rand(-8, 8), y: t.y + rand(-8, 8), r: rand(3, 6), type: 'oil', rot: 0 });
   if (src && src !== t && !src.dead) {
@@ -726,7 +727,7 @@ function killRobot(t, src) {
     else if (t.cd) { addRespect(-20); toast('You scrapped one of your own crew!'); }
     else if (t.team === G.zone.id && !G.liberated && t.kind === 'gang') { G.kills++; addRespect(t.heavy ? 5 : 2); if (!G.bossSpawned && !G.world.city && G.kills >= G.zone.kills) spawnBoss(); }
     else if (t.kind === 'gang') addRespect(1);
-    const m = G.mission; if (m && !m.done && m.type === 'driveby' && G.inCar && t.team === G.zone.id) m.kills++;
+    if (t.kind !== 'civ') gfReact('kill', 0.16);
   }
   if (byCD && t.team === G.zone.id && t.kind === 'gang') onGangKill(t);
   if (t.bounty && G.bounty && G.bounty.robot === t) bountyDone(byPlayer);
@@ -941,7 +942,7 @@ function update(dt) {
   if (!G.attract && P && !P.dead) updatePlayer(dt);
   for (const r of G.robots) {
     if (r.dead || r.kind === 'player' || r.riding) continue;
-    if (r.kind === 'civ') aiCiv(r, dt); else aiGang(r, dt);
+    if (r.gf) aiGF(r, dt); else if (r.kind === 'civ') aiCiv(r, dt); else aiGang(r, dt);
   }
   moveRobots(dt);
   updateCars(dt);
@@ -1113,7 +1114,7 @@ function aiGang(r, dt) {
     }
     const rr = r.follow ? 520 : r.cd ? 450 : 400;
     for (const o of G.robots) {
-      if (o === r || o.dead || o.kind === 'civ' || o.kind === 'player' || allied(r, o) || o.riding) continue;
+      if (o === r || o.dead || o.kind === 'civ' || o.kind === 'player' || o.gf || allied(r, o) || o.riding) continue;
       if (r.team === 'police' || o.team === 'police') continue;
       const d = dist(r.x, r.y, o.x, o.y), dp = r.follow && P ? dist(P.x, P.y, o.x, o.y) : 1e9;
       if ((d < rr || dp < 420) && d < bd && los(r.x, r.y, o.x, o.y)) { best = o; bd = d; }
@@ -1519,7 +1520,7 @@ function render() {
   // cars (ground level)
   for (const c of G.cars) if (vis(c.x, c.y, 50)) drawCar(c);
   // robots
-  for (const m of G.markers) if (vis(m.x, m.y, m.r + 10)) { const pulse = 0.6 + Math.sin(G.time * 5) * 0.4; ctx.strokeStyle = m.color; ctx.globalAlpha = 0.55 + pulse * 0.35; ctx.lineWidth = m.big ? 6 : 4; if (m.big) ctx.setLineDash([24, 16]); ctx.beginPath(); ctx.arc(m.x, m.y, m.r * (m.big ? 1 : 0.8 + pulse * 0.2), 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+  for (const m of G.markers) if (vis(m.x, m.y, m.r + 10)) { const pulse = 0.6 + Math.sin(G.time * 5) * 0.4; ctx.strokeStyle = m.color; ctx.globalAlpha = 0.55 + pulse * 0.35; ctx.lineWidth = m.big ? 6 : 4; if (m.big) ctx.setLineDash([24, 16]); ctx.beginPath(); ctx.arc(m.x, m.y, m.r * (m.big ? 1 : 0.8 + pulse * 0.2), 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; if (m.label) { ctx.font = '600 13px Rubik, sans-serif'; ctx.fillStyle = m.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(m.label, m.x, m.y - m.r - 10); } }
   for (const r of G.robots) if (!r.dead && !r.riding && vis(r.x, r.y, 40) && !(r.kind === 'player' && (G.inCar || G.attract))) drawRobot(r);
   for (const n of G.nades) drawNade(n);
   // bullets
@@ -1776,6 +1777,7 @@ function drawRobot(r) {
   const team = r.paint || null;
   const C = isP
     ? { shell: '#c81922', panel: '#c81922', accent: '#c81922', shoulder: '#c49a3c', disc: '#c81922', fist: '#111110', foot: '#c81922', toe: '#111110', head: '#141414', outline: '#1a0a0a' }
+    : r.gf ? { shell: '#ff5fb8', panel: '#ffffff', accent: '#ffffff', shoulder: '#ffffff', disc: '#ffffff', fist: '#15171b', foot: '#ffffff', toe: '#ff5fb8', head: '#ff5fb8', outline: '#5a1f3f' }
     : { shell: r.kind === 'civ' && team ? team : '#e6e8ec', panel: r.cop ? '#1f4fa8' : '#2b3454', accent: (r.kind === 'gang' || r.kind === 'boss') && team ? team : '#c8202a', shoulder: r.kind === 'boss' ? '#c49a3c' : r.kind === 'civ' && team ? team : '#e6e8ec', disc: r.cop ? '#1f4fa8' : (r.kind === 'gang' || r.kind === 'boss') && team ? team : '#2b3454', fist: '#15171b', foot: r.kind === 'civ' && team ? team : '#e6e8ec', toe: '#2b3454', head: r.kind === 'civ' && team ? team : '#e6e8ec', outline: '#1f2740' };
   if (r.flash > 0) { C.shell = C.head = C.shoulder = '#ffffff'; }
   ctx.lineWidth = 1; ctx.strokeStyle = C.outline;
@@ -1955,6 +1957,7 @@ function drawOverlay() {
   if (G.attract) return;
   const P = G.player;
   if (R3) draw3DExtras(P);
+  if (G.gf && !G.gf.dead && !G.gf.riding) { const s = headPos(G.gf, 14); if (s.vis) { ctx.font = '15px "Permanent Marker", cursive'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('♥ Luclanka', s.x, s.y); ctx.fillStyle = '#ff5fb8'; ctx.fillText('♥ Luclanka', s.x, s.y); } }
   // boss label
   if (G.boss && !G.boss.dead) { const s = headPos(G.boss, 14); ctx.font = '18px "Pirata One", serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(G.boss.name, s.x, s.y); ctx.fillStyle = '#ffd700'; ctx.fillText(G.boss.name, s.x, s.y); }
   if (G.bounty && !G.bounty.robot.dead) { const b = G.bounty.robot, s = headPos(b, 14); if (s.vis) ctx.font = '15px "Permanent Marker", cursive'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('★ ' + b.name, s.x, s.y); ctx.fillStyle = '#ffb000'; ctx.fillText('★ ' + b.name, s.x, s.y); }
@@ -1974,7 +1977,7 @@ function drawOverlay() {
   drawWheel();
   // mission title card (letterbox)
   if (G.cine) {
-    const c = G.cine, k = Math.min(1, (3.6 - c.t) * 4, c.t * 2), bh = SH * 0.11 * k;
+    const c = G.cine, k = Math.max(0, Math.min(1, ((c.dur || 3.6) - c.t) * 4, c.t * 2)), bh = SH * 0.11 * k;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, bh); ctx.fillRect(0, SH - bh, SW, bh);
     ctx.globalAlpha = k; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.font = `${Math.round(Math.min(64, SW * 0.07))}px "Pirata One", serif`; ctx.fillStyle = '#e8b923'; ctx.shadowColor = '#000'; ctx.shadowBlur = 12; ctx.fillText(c.title, SW * 0.06, SH - bh - 34);
@@ -2041,7 +2044,7 @@ function renderMinimap() {
   if (G.turf.length) { const bs = BLK * s; for (let b = 0; b < 64; b++) { const o = G.turf[b]; if (!o) continue; mctx.fillStyle = o === 'cd' ? 'rgba(200,25,34,.32)' : G.zone.gang.color; mctx.globalAlpha = o === 'cd' ? 1 : 0.2; mctx.fillRect((b % 8) * bs, Math.floor(b / 8) * bs, bs, bs); } mctx.globalAlpha = 1; }
   for (const m of G.markers) { mctx.strokeStyle = m.color; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(m.x * s, m.y * s, m.big ? m.r * s : 4, 0, TAU); mctx.stroke(); if (m.key === 'giver') { mctx.font = 'bold 12px sans-serif'; mctx.fillStyle = '#ffd25a'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText('!', m.x * s, m.y * s); } }
   const dot = (x, y, r, c) => { mctx.fillStyle = c; mctx.beginPath(); mctx.arc(x * s, y * s, r, 0, TAU); mctx.fill(); };
-  for (const r of G.robots) { if (r.dead || r.kind === 'civ' || r.kind === 'player' || r.riding) continue; dot(r.x, r.y, r.kind === 'boss' ? 4 : r.follow ? 2.6 : 1.8, r.kind === 'boss' ? '#ffd700' : r.cd ? (r.follow ? '#ffffff' : '#ff8080') : r.paint || '#f44'); }
+  for (const r of G.robots) { if (r.dead || r.kind === 'civ' || r.kind === 'player' || r.riding) continue; dot(r.x, r.y, r.kind === 'boss' ? 4 : r.follow ? 2.6 : 1.8, r.kind === 'boss' ? '#ffd700' : r.gf ? '#ff5fb8' : r.cd ? (r.follow ? '#ffffff' : '#ff8080') : r.paint || '#f44'); }
   for (const d of G.drones) dot(d.x, d.y, 2.2, Math.floor(G.time * 6) % 2 ? '#f33' : '#36f');
   for (const c of G.cars) if (!c.dead && (c.driver === 'cop' || c.driver === 'gang')) { mctx.fillStyle = c.driver === 'cop' ? (Math.floor(G.time * 6) % 2 ? '#f33' : '#36f') : '#000'; mctx.fillRect(c.x * s - 3, c.y * s - 3, 6, 6); if (c.driver === 'gang') { mctx.fillStyle = c.color; mctx.fillRect(c.x * s - 2, c.y * s - 2, 4, 4); } }
   if (G.player) for (const b of G.bolts) if (!b.got && dist(b.x, b.y, G.player.x, G.player.y) < 700) dot(b.x, b.y, 2.2, 'rgba(255,215,0,' + (0.5 + Math.sin(G.time * 5) * 0.4).toFixed(2) + ')');
@@ -2077,7 +2080,7 @@ function updateHUD() {
   const z = G.zone; const obj = territoryObjective();
   setText('objective', obj);
   setStyle('objective', 'borderColor', (G.mission && !G.mission.done) ? '#ffd25a' : G.war || G.attack ? '#ff4d4d' : z.gang.color);
-  { const tier = respectTier(), lo = RESPECT_TIERS[tier][0], hi = tier < RESPECT_TIERS.length - 1 ? RESPECT_TIERS[tier + 1][0] : lo + 1; setStyle('rs-fill', 'width', clamp((G.respect - lo) / (hi - lo), 0, 1) * 100 + '%'); setText('rs-text', 'RESPECT · ' + RESPECT_TIERS[tier][1].toUpperCase()); setText('homies', G.homies.length ? `CREW ${G.homies.length}/${homieCap()}` : ''); }
+  { const tier = respectTier(), lo = RESPECT_TIERS[tier][0], hi = tier < RESPECT_TIERS.length - 1 ? RESPECT_TIERS[tier + 1][0] : lo + 1; setStyle('rs-fill', 'width', clamp((G.respect - lo) / (hi - lo), 0, 1) * 100 + '%'); setText('rs-text', 'LUV · ' + RESPECT_TIERS[tier][1].toUpperCase()); setText('homies', G.homies.length ? `CREW ${G.homies.length}/${homieCap()}` : ''); }
   const bossOn = G.boss && !G.boss.dead;
   setStyle('boss-wrap', 'display', bossOn ? 'block' : 'none');
   if (bossOn) { setText('boss-name', G.boss.name); setStyle('boss-fill', 'width', (G.boss.hp / G.boss.maxHp) * 100 + '%'); }
@@ -2098,7 +2101,7 @@ function updateHUD() {
   setStyle('bounty', 'display', bo ? 'block' : 'none');
   if (bo) setText('bounty', `★ BOUNTY · ${G.bounty.name} · ${fmtCash(G.bounty.reward)} · ${Math.max(0, Math.ceil(G.bounty.timeLeft))}s`);
   const ps = place && !G.inCar ? placeName(place) : '';
-  if (hudCache.shop !== ps) { hudCache.shop = ps; $('tb-shop').classList.toggle('hidden', !ps); $('tb-shop').textContent = ps ? 'ENTER ' + ps.replace(/^the /, '').toUpperCase() : ''; }
+  if (hudCache.shop !== ps) { hudCache.shop = ps; $('tb-shop').classList.toggle('hidden', !ps); $('tb-shop').textContent = ps ? (place && place.kind === 'mission' ? 'TALK TO LUCLANKA' : 'ENTER ' + ps.replace(/^the /, '').toUpperCase()) : ''; }
   setStyle('tb-dash', 'opacity', G.dashCD > 0 && !G.inCar ? '0.45' : '1');
   setText('tb-dash', G.inCar ? 'HOP' : 'DASH'); setText('tb-homie', G.inCar ? 'RADIO' : 'CREW');
   const B = G.buffs, ic = [];
@@ -2179,7 +2182,7 @@ function setupZone(idx, attract) {
       }
     }
   }
-  G.respect = save.respect || 0; initTurf(); if (!attract && G.world.city && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = [];
+  G.respect = save.respect || 0; initTurf(); if (!attract && G.world.city && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; if (!attract) spawnGF();
   if (!attract && G.world.city) { const dep = blockAt(d.x, d.y), owned = []; G.turf.forEach((t, b) => { if (t === 'cd' && b !== dep) owned.push(b); }); for (let i = 0; i < Math.min(4, owned.length); i++) { const p = freePointInBlock(pick(owned)); if (p) spawnCD(p.x, p.y); } }
   if (!attract) placeBolts();
   for (const st of G.world.stores) if (st.stages) st.dancers = st.stages.map(([x, y], i) => { const d = new Robot(x, y, 'civ', { kind: 'civ', paint: ['#ff4fd8', '#b35cff', '#e8b923'][i % 3] }); d.ph = i * 2.1; return d; });
@@ -2195,6 +2198,7 @@ function startZone(idx) {
   startRadio();
   const z = G.zone;
   banner(z.name.toUpperCase(), (z.state === 'MA' ? 'Massachusetts' : 'New Hampshire') + ' · ' + z.gang.name + ' turf');
+  setTimeout(() => { if (G.gf && G.running) say(G.gf, pick(GF_LINES.arrive), 3.5); }, 4500);
   if (G.liberated) setTimeout(() => toast('This turf is already liberated. Rival crews still roll through.'), 1200);
   else if (G.bossSpawned) setTimeout(() => toast(`${z.boss.name} is holed up at the ${z.gang.name} HQ. Take them down.`), 1200);
   else setTimeout(() => toast(G.world.city ? `Take over half of ${z.short}'s blocks to draw out ${z.boss.name}. Scrap 3 ${z.gang.name} on a block to start a war.` : `Scrap ${z.kills} ${z.gang.name} to draw out ${z.boss.name}.`), 1200);
@@ -2311,10 +2315,10 @@ function placeHere() {
   const P = G.player; if (!P || P.dead || G.attract || G.inCar) return null;
   if (depotHere()) return { kind: 'depot' };
   for (const s of G.world.stores) if (inRect(P.x, P.y, s.rect)) return s;
-  if (G.world.city && missionAvailable()) { const ms = missionSpot(); if (dist(P.x, P.y, ms.x, ms.y) < 42) return { kind: 'mission' }; }
+  if (missionAvailable() && dist(P.x, P.y, G.gf.x, G.gf.y) < 95) return { kind: 'mission' };
   return null;
 }
-function placeName(pl) { return pl.kind === 'depot' ? 'Repair Depot' : pl.kind === 'mission' ? 'the Pager' : STORES[pl.kind].name; }
+function placeName(pl) { return pl.kind === 'depot' ? 'Repair Depot' : pl.kind === 'mission' ? 'Luclanka' : STORES[pl.kind].name; }
 function hop() { const c = G.inCar; if (!c || c.hop || c.type === 'bike') return; c.hopV = c.type === 'lowrider' ? 480 : 360; SFX.hydraulic(); }
 // ---------------------------------------------------------------- weapon wheel
 function openWheel() {
@@ -2598,8 +2602,8 @@ function storeItems(kind) {
     it.push({ sec: 'Edibles', name: '🍬 Battery-acid gummies', desc: 'Eat now: +40 HP and 60s of chill', price: 60, ok: true, buy: () => { P.hp = Math.min(P.maxHp, P.hp + 40); G.buffs.chill = Math.max(G.buffs.chill || 0, 60); } });
   } else if (kind === 'mission') {
     const ty = nextMissionType();
-    it.push({ sec: 'Next job', name: '📟 ' + MISSION_INFO[ty][0], desc: MISSION_INFO[ty][1], price: 0, ok: true, buy: () => { setTimeout(() => { closeStore(); startMission(ty); }, 0); } });
-    it.push({ sec: 'Record', name: `Jobs done: ${save.missionsDone || 0}`, desc: `Respect ${G.respect} · ${RESPECT_TIERS[respectTier()][1]} · crew size ${homieCap()}`, price: 0, ok: false, buy: () => {} });
+    it.push({ sec: 'She wants', name: MISSION_ICON[ty] + ' ' + MISSION_INFO[ty][0], desc: MISSION_INFO[ty][1], price: 0, ok: true, buy: () => { setTimeout(() => { closeStore(); startMission(ty); }, 0); } });
+    it.push({ sec: 'Receipts', name: `Errands done: ${save.missionsDone || 0} · ${fmtCash(save.simpSpent || 0)} spent on her`, desc: `LUV ${G.respect} · ${RESPECT_TIERS[respectTier()][1]} · crew size ${homieCap()}`, price: 0, ok: false, buy: () => {} });
   } else if (kind === 'club') {
     it.push({ sec: 'Club Chrome', name: '💸 Make it rain', desc: 'Hype for 60s: +50% scrap from every kill', price: 100, ok: true, buy: () => makeItRain(60) });
     it.push({ sec: 'Club Chrome', name: '🍾 Bottle service', desc: 'Full repair + 2 Top Shelf Coolants', price: 300, ok: true, buy: () => { P.hp = P.maxHp; V.liquor += 2; makeItRain(10); } });
@@ -2607,12 +2611,13 @@ function storeItems(kind) {
   }
   return it;
 }
-const STORE_TITLES = { mission: ['The Pager', 'Compton Dynamics needs work done'], depot: ['Repair Depot', 'Gear, guns and chassis upgrades'], packie: ['The Packie', 'Beer, liquor, smokes, scratchers'], dispo: ['The Dispensary', 'Licensed for robots since 2026'], club: ['Club Chrome', 'The finest dancing bots in New England'] };
+const STORE_TITLES = { mission: ['Luclanka', 'Babe. Babe. Babe. Listen.'], depot: ['Repair Depot', 'Gear, guns and chassis upgrades'], packie: ['The Packie', 'Beer, liquor, smokes, scratchers'], dispo: ['The Dispensary', 'Licensed for robots since 2026'], club: ['Club Chrome', 'The finest dancing bots in New England'] };
 function openStore() {
   const pl = placeHere(); if (!pl || G.paused) return;
   G.store = pl.kind; G.paused = true; input.mouse.down = false; if (document.pointerLockElement) document.exitPointerLock();
   buildStore(); show('screen-shop');
   if (pl.kind === 'club' && pl.dancers) say(pick(pl.dancers), pick(DANCER_LINES), 2.5);
+  if (pl.kind === 'club' && G.gf) { say(G.gf, pick(GF_LINES.club), 3.5); addRespect(-10); }
 }
 function closeStore() { hide('screen-shop'); G.paused = false; G.store = null; writeSave(); }
 function buildStore() {
@@ -2711,13 +2716,13 @@ function drawWeather() {
 
 // ---------------------------------------------------------------- territory, respect, homies, missions
 const CD = { id: 'cd', name: 'Compton Dynamics', color: '#c81922', lines: ['Compton Dynamics, baby!', 'T-01 in the building', "What's good, Tommy?", "Let's ride", 'Red and gold till I rust', 'Who wants it?', 'Beep beep, step aside', 'CD for life'] };
-const RESPECT_TIERS = [[0, 'Scrub'], [100, 'Prospect'], [300, 'Soldier'], [700, 'OG'], [1500, 'Shot Caller'], [3000, 'Legend']];
+const RESPECT_TIERS = [[0, 'Situationship'], [100, 'Boyfriend'], [300, 'Provider'], [700, 'Certified Simp'], [1500, 'Mega Simp'], [3000, 'Husband Material']];
 function respectTier() { let t = 0; for (let i = 0; i < RESPECT_TIERS.length; i++) if (G.respect >= RESPECT_TIERS[i][0]) t = i; return t; }
 function homieCap() { return Math.min(4, 1 + respectTier()); }
 function addRespect(n) {
   if (G.attract || !n) return; const before = respectTier(); G.respect = Math.max(0, G.respect + n); save.respect = G.respect;
-  if (G.player) floatText(G.player.x, G.player.y - 40, (n > 0 ? '+' : '') + n + ' RESPECT', n > 0 ? '#ffb000' : '#ff5050');
-  if (respectTier() > before) { banner('RESPECT UP', RESPECT_TIERS[respectTier()][1].toUpperCase() + ' · crew size ' + homieCap()); SFX.fanfare(); }
+  if (G.player) floatText(G.player.x, G.player.y - 40, (n > 0 ? '+' : '') + n + ' LUV', n > 0 ? '#ff5fb8' : '#ff5050');
+  if (respectTier() > before) { banner('LUV UP', 'Luclanka says you are ' + RESPECT_TIERS[respectTier()][1].toUpperCase() + ' · crew size ' + homieCap()); SFX.fanfare(); }
 }
 const isCD = (r) => !!r && (r.team === 'player' || r.team === 'cd');
 const isCDTeam = (t) => t === 'player' || t === 'cd';
@@ -2817,7 +2822,7 @@ function updateIncome(dt) {
 // --- homies
 function recruit() {
   const P = G.player; if (!P || P.dead || G.attract || G.inCar) return;
-  let best = null, bd = 110; for (const r of G.robots) { if (r.dead || !r.cd) continue; const d = dist(P.x, P.y, r.x, r.y); if (d < bd) { bd = d; best = r; } }
+  let best = null, bd = 110; for (const r of G.robots) { if (r.dead || !r.cd || r.gf) continue; const d = dist(P.x, P.y, r.x, r.y); if (d < bd) { bd = d; best = r; } }
   if (!best) { if (G.homies.length) { for (const h of G.homies) { h.follow = false; say(h, 'Aight, catch you later'); } G.homies = []; toast('Crew dismissed'); } else toast('No Compton Dynamics crew nearby. They hang on turf you own.'); return; }
   if (best.follow) { best.follow = false; G.homies = G.homies.filter((h) => h !== best); say(best, 'Aight, later Tommy'); return; }
   if (G.homies.length >= homieCap()) { toast(`Crew is full (${homieCap()}). Earn respect to roll deeper.`); say(best, 'No room, fam'); return; }
@@ -2851,106 +2856,266 @@ function updateHomies(dt) {
     }
   }
 }
-// --- missions
-const MISSION_TYPES = ['tag', 'driveby', 'repo', 'hit'];
-function missionSpot() { const d = G.world.depot; return { x: d.rect.x + d.rect.w + 40, y: d.rect.y + d.rect.h / 2 }; }
-function missionAvailable() { return !G.attract && G.running && (!G.mission || G.mission.done) && G.missionCD <= 0 && !G.war && !G.attack && !(G.boss && !G.boss.dead); }
-function missionFeasible(ty) {
-  if (ty === 'tag') return G.turf.filter((t) => t === G.zone.id).length >= 2;
-  if (ty === 'driveby') return !G.liberated;
-  return true;
+// --- Luclanka: the robo girlfriend. She follows Tommy everywhere and he pays for everything.
+const GF_PAINT = '#ff5fb8';
+const GF_LINES = {
+  arrive: ['Babe. We need to talk about the baby shower.', 'Ok so I saw a listing on this street', 'Why does it smell like oil here', 'I need my nails done before anyone sees me', 'Is this the part where you buy me something'],
+  idle: ['Babe are you even listening', 'I want a matcha', "My cousin's shower is Saturday", 'Can we go to that open house', 'You never take me anywhere', 'Ugh, my gel is chipping', 'Babe. Babe. Babe.', 'That bot was looking at me', 'Buy me that', "I'm not mad. I'm just disappointed.", 'Why is your beanie so ugly', 'We should get a robo puppy', 'Did you see what Servonique posted', 'Ok but like when are we getting a place', "I'm cold. Where's the car.", 'Are we gonna talk about last night', 'Your ex liked my post', 'I need a nail appointment like yesterday', 'Hold my bag', 'Can you not'],
+  errand: ['Babe hurry up', 'Are we there yet', 'My feet hurt (I have no feet)', "You're walking so slow", 'Is this the way?', "I'm telling my mom about this", 'Ugh, TOMMY'],
+  happy: ['Omg babe!!', "You're literally the best", 'Posting this rn', 'Ok, PROVIDER', 'Finally', "It's about time honestly", 'I love you (sometimes)', 'Wait, I want the other one too', 'Mwah'],
+  mad: ["I'm not mad, I'm disappointed", 'Servonique said you would do this', 'I literally cannot with you', 'Take me home. Now.', "Don't talk to me", 'My ex would have done it', "I'm sleeping at my cousin's"],
+  car: ['Shotgun. Obviously.', 'Put on something I like', 'Is this car stolen? Babe?', 'Turn the AC on', 'Can I drive? No? Ok.', 'Why does this seat feel wet'],
+  fast: ['SLOW DOWN', 'I WILL get out of this car', 'BABE. The light was red.', 'My lashes are going to fall off', 'I am NOT dying in a hatchback'],
+  hurt: ['OW?? Babe??', 'Not the new chassis!!', 'Who DID that', 'I just got this detailed', 'Why are we even here', 'Do something!!'],
+  shotBy: ['Did you just SHOOT me', 'Oh you are SO done', 'I am calling my cousin', 'Wow. Wow wow wow.'],
+  dead: ['Babe? BABE?', 'Get up, we have brunch at 11', "Ugh. I'm not carrying you.", 'This is so embarrassing'],
+  kill: ['Was that necessary?', 'Omg babe...', 'Ok that was kind of hot', 'Can we go now', 'You have oil on your beanie', 'My hero. Anyway.'],
+  club: ['Are you SERIOUS right now', 'We are going home. NOW.', 'Enjoy the couch, Tommy', 'Oh so THIS is where the money goes'],
+  shop: ['Ooh, I need this', 'And this one', 'Swipe it babe', "It's an investment", "It's on sale (it's not)", 'I have nothing to wear', 'Omg they have it in rose gold'],
+  nails: ["Chrome French tips. Don't talk to me for 25 minutes.", 'Hold my purse and look busy', "Babe can you not shoot anyone, I'm getting a gel", 'Stay close. I mean it.'],
+  house: ['Omg the kitchen is GIVING', 'This is where the nursery goes', 'The natural light though', 'Picture us in here', 'Can we afford this? Shh.', 'Open concept!! Babe!!'],
+  shower: ["Servonique's shower is TODAY and we have NOTHING", 'The cake has to say WELCOME LITTLE CLANKER', 'Get the big balloons. The BIG ones.', 'Not that gift. A nice one.', 'Drive faster, no, not THAT fast'],
+  brunch: ['Bottomless means bottomless', 'Mimosa. Robot mimosa.', 'Now a pic for the grid', 'Act like you want to be here'],
+  ex: ['He keeps DMing me', "He said he'd buy me a lowrider", "I'm not saying I'd go back... but", 'He has a boat, Tommy. A BOAT.'],
+};
+function spawnGF() {
+  const P = G.player; G.gf = null; if (!P) return null;
+  const r = new Robot(P.x - 46, P.y + 30, 'cd', { kind: 'gang', hp: 300, weapon: 'fists', speed: 182, paint: GF_PAINT, name: 'Luclanka' });
+  r.gf = true; r.cd = true; r.follow = true; r.lines = null; r.alert = 0; r.chatT = 6; r.goal = null; r.luvCD = 0;
+  G.robots.push(r); G.gf = r;
+  if (!save.metGF) { save.metGF = true; G.cine = { t: 5.5, dur: 5.5, title: 'LUCLANKA', sub: 'Your robo girlfriend. She goes everywhere you go. You pay for everything.' }; }
+  return r;
 }
+function hearts(r, n = 3) { for (let i = 0; i < n; i++) addP({ t: 'heart', x: r.x + rand(-12, 12), y: r.y + rand(-6, 6), h: 80, vh: 40, vx: 0, vy: 0, life: 1.5, max: 1.5 }); }
+function gfReact(kind, p = 1) { const g = G.gf; if (!g || g.dead || g.riding || g.sayT > 0 || Math.random() > p || offscreen(g.x, g.y)) return; say(g, pick(GF_LINES[kind]), 2.6); }
+function gfHurt(t, src) {
+  if (t.sayT <= 0) say(t, pick(src && src.kind === 'player' ? GF_LINES.shotBy : GF_LINES.hurt), 2.2);
+  if (src && src.kind === 'player' && G.time - (t.luvCD || 0) > 2) { t.luvCD = G.time; addRespect(-5); }
+}
+function aiGF(r, dt) {
+  const P = G.player; if (!P) return;
+  let dvx = 0, dvy = 0; const sp = r.speed;
+  if (r.goal) {
+    const d = dist(r.x, r.y, r.goal.x, r.goal.y);
+    if (d > 14) { const s = Math.min(sp, d * 4); dvx = ((r.goal.x - r.x) / d) * s; dvy = ((r.goal.y - r.y) / d) * s; r.angle += clamp(angDiff(r.angle, Math.atan2(dvy, dvx)), -6 * dt, 6 * dt); }
+    else if (r.goal.face !== undefined) r.angle += clamp(angDiff(r.angle, r.goal.face), -3 * dt, 3 * dt);
+  } else {
+    // trails behind Tommy's left shoulder; hides directly behind him when bullets are flying
+    const danger = !!G.war || !!G.attack || G.robots.some((o) => !o.dead && o.target === P && dist(o.x, o.y, P.x, P.y) < 450);
+    const slot = danger ? Math.PI : Math.PI * 0.72, dd0 = danger ? 44 : 64;
+    const tx = P.x + Math.cos(P.angle + slot) * dd0, ty = P.y + Math.sin(P.angle + slot) * dd0, dd = dist(r.x, r.y, tx, ty);
+    if (dd > 30) { const s = dd > 300 ? sp * 1.35 : dd > 120 ? sp : sp * 0.7; dvx = ((tx - r.x) / dd) * s; dvy = ((ty - r.y) / dd) * s; r.angle += clamp(angDiff(r.angle, Math.atan2(dvy, dvx)), -6 * dt, 6 * dt); }
+    else r.angle += clamp(angDiff(r.angle, P.angle), -3 * dt, 3 * dt);
+    if (dist(r.x, r.y, P.x, P.y) > 1100 && offscreen(r.x, r.y)) { r.x = P.x - Math.cos(P.angle) * 60; r.y = P.y - Math.sin(P.angle) * 60; collideWorld(r, r.rad); }
+  }
+  steerAround(r, dt, dvx, dvy, sp);
+  r.chatT -= dt;
+  if (r.chatT <= 0) { r.chatT = rand(14, 26); if (r.sayT <= 0 && !offscreen(r.x, r.y)) say(r, pick(G.mission && !G.mission.done ? GF_LINES.errand : GF_LINES.idle), 3); }
+}
+function updateGF(dt) {
+  const r = G.gf; if (!r || r.dead) return; const P = G.player, car = G.inCar;
+  if (car && !car.dead && !r.goal && !P.dead) {
+    if (!r.riding) { r.riding = true; r.target = null; say(r, pick(GF_LINES.car), 2); }
+    r.x = car.x; r.y = car.y; r.vx = r.vy = 0; r.flash -= dt; r.sayT -= dt; r.chatT -= dt;
+    if (Math.abs(car.speed) > 430 && r.sayT <= 0 && Math.random() < dt * 0.35) say(r, pick(GF_LINES.fast), 2);
+    else if (r.chatT <= 0) { r.chatT = rand(14, 26); if (r.sayT <= 0) say(r, pick(G.mission && !G.mission.done ? GF_LINES.errand : GF_LINES.idle), 3); }
+  } else if (r.riding) {
+    r.riding = false; const a = (car || P).angle + Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1);
+    r.x = P.x + Math.cos(a) * 40; r.y = P.y + Math.sin(a) * 40; collideWorld(r, r.rad);
+  }
+  if (P.dead && r.sayT <= 0 && Math.random() < dt * 0.4) say(r, pick(GF_LINES.dead), 3);
+}
+function withGF() { const g = G.gf, P = G.player; return !!g && !g.dead && (g.riding || dist(g.x, g.y, P.x, P.y) < 130); }
+// --- her errands (missions)
+const MISSION_TYPES = ['shop', 'nails', 'openhouse', 'shower', 'brunch', 'ex'];
+const MISSION_ICON = { shop: '🛍️', nails: '💅', openhouse: '🏠', shower: '🍼', brunch: '🥂', ex: '📱' };
+const MISSION_INFO = {
+  shop: ['Retail Therapy', 'Luclanka needs "a few things". Three stores, her picks, your card. Keep her with you and get out of the car to pay.'],
+  nails: ['Mani-Pedi', 'Take her to the nail salon, hold her purse for 25 seconds, and handle anyone who bothers her.'],
+  openhouse: ['Open House', 'She found a listing. Take her to the open house, tour every room, then put down a deposit you cannot afford.'],
+  shower: ["Servonique's Baby Shower", "Her cousin's shower is today and nothing is ready. Cake, balloons and a gift, then get it all to the party. Take a car."],
+  brunch: ['Bottomless Brunch', 'Brunch first, then a photo at a landmark for her grid. She will not walk fast.'],
+  ex: ['The Ex', "Her ex keeps sliding into her DMs. He's somewhere in town. Make him stop."],
+};
+const EX_NAMES = ['Chadwick-9', 'Brayden Bolt', 'Kyle Kinetic', 'Tyler Torque', 'Jaxon Jaxon', 'DeShawn Dyno'];
+const EX_LINES = ['She deserves better', 'Nice beanie, loser', 'She still has my hoodie', 'Tell her I said hi', 'I have a BOAT', 'She texted ME first'];
+const SHOP_NAMES = ['SERVO SECRET', 'CHROME & CO', 'LASH LAB', 'BOLT & BANGLE', 'FOREVER 21V', 'LULU-LEMON', 'SEPHORA-BOT', 'ZARA-TRON'];
+const ROOM_NAMES = ['KITCHEN', 'PRIMARY SUITE', 'NURSERY'];
+function missionAvailable() { return !G.attract && G.running && !!G.world.city && !!G.gf && !G.gf.dead && (!G.mission || G.mission.done) && G.missionCD <= 0 && !G.war && !G.attack && !(G.boss && !G.boss.dead); }
+function missionFeasible(ty) { void ty; return true; }
 function nextMissionType() {
   const n = save.missionsDone || 0, base = n < MISSION_TYPES.length ? n : (n * 7 + G.zi) % MISSION_TYPES.length;
   for (let k = 0; k < MISSION_TYPES.length; k++) { const ty = MISSION_TYPES[(base + k) % MISSION_TYPES.length]; if (missionFeasible(ty)) return ty; }
-  return 'hit';
+  return 'shop';
 }
-const MISSION_INFO = {
-  tag: ['Tag Up', 'Put Compton Dynamics on four walls in rival turf. Walk up to each spot and hold still.'],
-  driveby: ['Drive-By', 'Take the lowrider out front and lean out the window. Eight rivals, no getting out of the ride.'],
-  repo: ['Repo Man', 'Somebody boosted a car from the shop. Find it across town and bring it back to the depot in one piece.'],
-  hit: ['The Hit', 'A lieutenant has been talking to the wrong people. Make sure the talking stops.'],
-};
+function pickVenue(minD, maxD, name, color) {
+  const P = G.player; let p = null;
+  for (let k = 0; k < 80 && !p; k++) { const q = randomRoadPoint(true), d = dist(q.x, q.y, P.x, P.y); if (d >= minD && d <= maxD && freeAt(q.x, q.y, 22) && !G.world.inWater(q.x, q.y)) p = q; }
+  for (let k = 0; k < 80 && !p; k++) { const q = randomRoadPoint(true); if (dist(q.x, q.y, P.x, P.y) >= minD * 0.5 && freeAt(q.x, q.y, 18) && !G.world.inWater(q.x, q.y)) p = q; }
+  return p && { x: p.x, y: p.y, name, color: color || GF_PAINT, done: false };
+}
+function pricey(x) { return Math.round((x * (1 + G.zone.difficulty * 0.35)) / 10) * 10; }
+function simpPay(amount, what) {
+  const m = G.mission, P = G.player, g = G.gf;
+  if (G.cash < amount) { if (g) say(g, pick(['Declined?? DECLINED??', `You don't have ${fmtCash(amount)}??`, 'Embarrassing. For you.']), 3); SFX.click(); return false; }
+  G.cash -= amount; if (m) m.spent += amount; save.simpSpent = (save.simpSpent || 0) + amount;
+  floatText(P.x, P.y - 40, '-' + fmtCash(amount), GF_PAINT); if (g) { hearts(g, 4); say(g, pick(GF_LINES.happy), 2.5); } SFX.cash(); addRespect(5);
+  if (what) toast(`💳 ${what} · ${fmtCash(amount)}`);
+  return true;
+}
 function startMission(type) {
-  const P = G.player, m = { type, t: 0, done: false, timeLeft: 150, title: MISSION_INFO[type][0], line: MISSION_INFO[type][1] };
-  if (type === 'tag') {
-    m.timeLeft = 200; m.spots = []; m.tagT = 0; m.reward = 300; m.resp = 40;
-    const hostile = []; G.turf.forEach((t, b) => { if (t === G.zone.id && dist(blockCenter(b).x, blockCenter(b).y, P.x, P.y) > 350) hostile.push(b); });
-    for (let i = 0; i < 4 && hostile.length; i++) {
-      const b = hostile.splice(Math.floor(Math.random() * hostile.length), 1)[0], c = blockCenter(b);
-      const pt = freePointInBlock(b, 40, 18); void c; if (pt) m.spots.push({ x: pt.x, y: pt.y, done: false });
-    }
-    if (m.spots.length < 2) { toast('No rival walls close enough right now.'); G.missionCD = 3; return; }
-  } else if (type === 'driveby') {
-    m.kills = 0; m.need = 8; m.reward = 400; m.resp = 50;
-    const s = missionSpot(); const car = new Car(s.x + 70, s.y - 40, -Math.PI / 2, { t: CAR_TYPES.find((t) => t.type === 'lowrider') || CAR_TYPES[0], color: CD.color }); car.parked = true; G.cars.push(car); m.car = car;
-  } else if (type === 'repo') {
-    m.reward = 350; m.resp = 40; m.timeLeft = 180;
-    let best = null; for (const c of G.cars) { if (c.dead || c.cop || c.crew || c === G.inCar) continue; const d = dist(c.x, c.y, P.x, P.y); if (d > 700 && d < 1500 && (!best || d < best.d)) best = { c, d }; }
-    if (!best) { toast('Nothing to repo right now.'); G.missionCD = 3; return; }
-    m.car = best.c; m.car.color = '#d4a017'; m.car.repo = true; if (m.car.driver === 'npc') { m.car.driver = null; m.car.speed = 0; m.car.parked = true; m.car.next = -1; }
-    m.line = `A ${m.car.type} got boosted from the shop. It's across town. Bring it back to the depot in one piece.`;
-  } else if (type === 'hit') {
-    m.reward = 500; m.resp = 60;
-    const p = findSpawn(700, 1300, false, 22); if (!p) { toast('Target is laying low. Try again in a minute.'); G.missionCD = 3; return; }
-    const r = spawnGangMember(G.zone.id, p.x, p.y); r.heavy = true; r.scale = 1.3; r.hp = r.maxHp = (90 + G.zone.difficulty * 12) * 2.5; r.weapon = pick(['smg', 'shotgun', 'rifle']); r.name = pick(BOUNTY_NAMES); r.hit = true; r.alert = 0;
-    spawnGangGroup(G.zone.id, p, 2); m.target = r; m.line = `${r.name} has been talking to the ${G.zone.gang.name}. Make sure ${r.name} stops talking.`;
+  const P = G.player, g = G.gf, m = { type, t: 0, done: false, timeLeft: 240, title: MISSION_INFO[type][0], line: MISSION_INFO[type][1], spent: 0, resp: 50, reward: 0, nagT: 0 };
+  if (!g) return;
+  if (type === 'shop') {
+    m.resp = 60; m.stops = []; const names = SHOP_NAMES.slice().sort(() => Math.random() - 0.5);
+    for (let i = 0; i < 3; i++) { const v = pickVenue(350 + i * 150, 1400, names[i]); if (v) { v.price = pricey([80, 120, 200][i]); m.stops.push(v); } }
+    if (m.stops.length < 2) { toast("She can't decide where to shop. Try again in a minute."); G.missionCD = 3; return; }
+    m.line = `She needs "a few things". ${m.stops.length} stores, her picks, your card. Keep her close and get out of the car to pay.`;
+  } else if (type === 'nails') {
+    m.resp = 60; m.venue = pickVenue(600, 1500, 'NAIL SALON'); if (!m.venue) { toast('Every salon is booked. Try again in a minute.'); G.missionCD = 3; return; }
+    m.phase = 'go'; m.wait = 0; m.away = 0; m.harassT = 7; m.harassed = false; m.price = pricey(100); m.timeLeft = 260;
+  } else if (type === 'openhouse') {
+    m.resp = 80; m.venue = pickVenue(900, 1700, 'OPEN HOUSE', '#ffd25a'); if (!m.venue) { toast('The listing just went pending. Try again in a minute.'); G.missionCD = 3; return; }
+    m.rooms = []; const v = m.venue, angs = [0, 1.26, 2.51, 3.77, 5.03];
+    for (let i = 0; i < 3; i++) { for (const a0 of angs) { const a = a0 + i * 0.4, x = v.x + Math.cos(a) * 72, y = v.y + Math.sin(a) * 72; if (freeAt(x, y, 14) && !G.world.inWater(x, y) && !m.rooms.some((r) => dist(r.x, r.y, x, y) < 50)) { m.rooms.push({ x, y, name: ROOM_NAMES[i], done: false }); break; } } }
+    if (!m.rooms.length) m.rooms.push({ x: v.x, y: v.y, name: 'KITCHEN', done: false });
+    m.phase = 'go'; m.price = pricey(250); m.timeLeft = 300;
+  } else if (type === 'shower') {
+    m.resp = 100; m.items = [];
+    const wants = [['BAKERY', 'Cake (WELCOME LITTLE CLANKER)', 60, '#ffd25a'], ['PARTY STORE', 'The BIG balloons', 40, '#7CFC8A'], ['TOY STORE', 'A nice gift', 90, '#5fe0ff']];
+    for (const [nm, what, pr, col] of wants) { const v = pickVenue(350, 1300, nm, col); if (v) { v.what = what; v.price = pricey(pr); m.items.push(v); } }
+    const parks = G.world.parks.filter((p) => !p.field && p.w > 110 && p.h > 110 && dist(p.x + p.w / 2, p.y + p.h / 2, P.x, P.y) > 500);
+    const pk = parks.length ? pick(parks) : null;
+    m.party = pk ? { x: pk.x + pk.w / 2, y: pk.y + pk.h / 2, name: 'THE SHOWER', color: GF_PAINT, done: false } : pickVenue(700, 1500, 'THE SHOWER');
+    if (m.items.length < 2 || !m.party) { toast("Servonique isn't answering. Try again in a minute."); G.missionCD = 3; return; }
+    m.timeLeft = 330;
+  } else if (type === 'brunch') {
+    m.resp = 60; m.venue = pickVenue(500, 1300, 'BRUNCH', '#ffd25a'); if (!m.venue) { toast('Two-hour wait everywhere. Try again in a minute.'); G.missionCD = 3; return; }
+    const spots = G.world.labels.filter((l) => !/HQ$/.test(l.text) && dist(l.x, l.y, m.venue.x, m.venue.y) > 450);
+    const sp = spots.length ? pick(spots) : (G.world.labels[0] || { x: m.venue.x, y: m.venue.y, text: 'THE CORNER' });
+    m.spot = { x: sp.x, y: sp.y, name: sp.text, color: '#5fe0ff' }; m.phase = 'go'; m.wait = 0; m.poseT = 0; m.price = pricey(80); m.timeLeft = 300;
+  } else if (type === 'ex') {
+    m.resp = 90;
+    const p = findSpawn(700, 1300, false, 22); if (!p) { toast('He left her on read. Try again in a minute.'); G.missionCD = 3; return; }
+    const r = spawnGangMember(G.zone.id, p.x, p.y); r.heavy = true; r.scale = 1.3; r.hp = r.maxHp = (90 + G.zone.difficulty * 12) * 2.5; r.weapon = pick(['smg', 'shotgun', 'rifle']); r.name = pick(EX_NAMES); r.hit = true; r.alert = 0; r.lines = EX_LINES;
+    spawnGangGroup(G.zone.id, p, 2); m.target = r; m.line = `${r.name} keeps sliding into Luclanka's DMs. He's across town with his boys. Make him stop.`;
   }
   G.mission = m; G.cine = { t: 3.6, title: m.title, sub: m.line }; SFX.setMood(G.zi, 1); SFX.fanfare();
+  say(g, pick(GF_LINES[{ openhouse: 'house' }[type] || type]), 3.2);
 }
 function passMission() {
-  const m = G.mission; m.done = true; G.cash += m.reward; addRespect(m.resp); save.missionsDone = (save.missionsDone || 0) + 1; G.missionCD = 25;
-  banner('MISSION PASSED', `+${fmtCash(m.reward)} · RESPECT +${m.resp}`); SFX.fanfare(); SFX.setMood(G.zi, 0); writeSave();
-  if (m.type === 'repo' && m.car) { m.car.repo = false; toast('The shop says keep the ride. Nice work.'); }
+  const m = G.mission; m.done = true; G.cash += m.reward || 0; addRespect(m.resp); save.missionsDone = (save.missionsDone || 0) + 1; G.missionCD = 25;
+  if (G.gf) { G.gf.goal = null; hearts(G.gf, 7); }
+  banner('ERRAND COMPLETE', `LUV +${m.resp}` + (m.spent ? ` · you spent ${fmtCash(m.spent)}` : '')); SFX.fanfare(); SFX.setMood(G.zi, 0); writeSave();
 }
-function failMission(why) { const m = G.mission; m.done = true; m.failed = true; G.missionCD = 15; banner('MISSION FAILED', why || ''); SFX.setMood(G.zi, 0); if (m.car && m.type === 'repo') m.car.repo = false; if (m.type === 'hit' && m.target) m.target.hit = false; }
+function failMission(why) {
+  const m = G.mission; m.done = true; m.failed = true; G.missionCD = 15;
+  if (G.gf) { G.gf.goal = null; say(G.gf, pick(GF_LINES.mad), 3.5); }
+  addRespect(-15); banner('SHE IS NOT HAPPY', why || ''); SFX.setMood(G.zi, 0);
+  if (m.type === 'ex' && m.target) m.target.hit = false;
+}
+function nagGF(m, dt, msg) { m.nagT -= dt; if (m.nagT <= 0) { m.nagT = 4; toast(msg || 'Luclanka is not with you. Go get her.'); } }
 function updateMission(dt) {
   G.missionCD -= dt;
-  const m = G.mission; if (!m || m.done) return; const P = G.player;
+  const m = G.mission; if (!m || m.done) return; const P = G.player, g = G.gf;
   m.t += dt; m.timeLeft -= dt;
-  if (P.dead) return failMission('You got scrapped.');
-  if (m.timeLeft <= 0) return failMission('Out of time.');
-  if (m.type === 'tag') {
-    const s = m.spots.find((x) => !x.done); if (!s) return passMission();
-    if (!G.inCar && dist(P.x, P.y, s.x, s.y) < 36) {
-      m.tagT += dt; P.punch = 0.1;
-      if (Math.random() < dt * 24) addP({ t: 'smoke', x: s.x + rand(-12, 12), y: s.y + rand(-12, 12), h: 18, vx: rand(-8, 8), vy: rand(-8, 8), life: 0.5, max: 0.5, size: 4, color: 'rgba(200,25,34,' });
-      if (m.tagT > 1.8) {
-        s.done = true; m.tagT = 0; G.world.tags.push({ x: s.x, y: s.y, text: pick(['COMPTON DYNAMICS', 'T-01 WUZ HERE', 'CD', 'TOMMY', 'RED & GOLD']), rot: rand(-0.3, 0.3), color: CD.color, size: 26 });
-        if (R3 && R3.refreshGround) R3.refreshGround(); SFX.puff(); addHeat(0.15);
-        const left = m.spots.filter((x) => !x.done).length; toast(left ? `Tagged. ${left} to go` : 'All tagged up');
+  if (P.dead) return failMission('You got scrapped. She posted about it.');
+  if (m.timeLeft <= 0) return failMission("Out of time. She's texting her friends about you.");
+  if (!g || g.dead) return failMission('Luclanka left.');
+  const near = withGF();
+  if (m.type === 'shop') {
+    const s = m.stops.find((v) => !v.done); if (!s) return passMission();
+    if (dist(P.x, P.y, s.x, s.y) < 48) {
+      if (G.inCar) nagGF(m, dt, 'Get out of the car to pay.');
+      else if (!near) nagGF(m, dt);
+      else { if (!simpPay(s.price, s.name)) return failMission('Card declined. She saw.'); s.done = true; const left = m.stops.filter((v) => !v.done).length; if (left) toast(`${left} more store${left === 1 ? '' : 's'}. She's "just looking".`); }
+    }
+  } else if (m.type === 'nails') {
+    const v = m.venue;
+    if (m.phase === 'go') {
+      if (dist(P.x, P.y, v.x, v.y) < 70) { if (G.inCar) nagGF(m, dt, 'Park it. Get out.'); else if (!near) nagGF(m, dt); else { m.phase = 'wait'; g.goal = { x: v.x, y: v.y, face: rand(0, TAU) }; say(g, pick(GF_LINES.nails), 3); toast('Hold her purse. Stay close to the salon for 25 seconds.'); } }
+    } else {
+      const d = dist(P.x, P.y, v.x, v.y);
+      if (d < 200) { m.wait += dt; m.away = Math.max(0, m.away - dt * 0.5); } else { m.away += dt; if (m.away > 20) return failMission('You left her at the salon. She took a robo-Uber. She is not answering.'); }
+      m.harassT -= dt;
+      if (m.harassT <= 0 && !m.harassed) {
+        m.harassed = true; const p = findSpawn(260, 560, false, 20) || { x: v.x + 320, y: v.y };
+        for (const r of spawnGangGroup(G.zone.id, p, 3)) { r.alert = 12; r.target = P; r.lines = ['Hey girl, ditch the toaster', 'That your man? Yikes', 'Shawty got chrome tips!', 'Come ride with us, Luclanka', 'He pays for that? Lol']; say(r, pick(r.lines), 3); }
+        toast(`${G.zone.gang.name} are catcalling her. Handle it.`); announce('HANDLE IT', GF_PAINT);
       }
-    } else m.tagT = Math.max(0, m.tagT - dt);
-  } else if (m.type === 'driveby') { if (m.kills >= m.need) passMission(); }
-  else if (m.type === 'repo') { const c = m.car; if (c.dead) return failMission(c.wreckT > 0 ? 'You wrecked the car.' : 'The car is gone.'); if (G.inCar === c && inRect(c.x, c.y, G.world.depot.rect)) passMission(); }
-  else if (m.type === 'hit') { if (m.target.dead) passMission(); }
+      if (m.wait >= 25) { g.goal = null; if (!simpPay(m.price, 'Chrome French tips')) return failMission('Card declined. In front of the nail tech.'); return passMission(); }
+    }
+  } else if (m.type === 'openhouse') {
+    const v = m.venue;
+    if (m.phase === 'go') {
+      if (dist(P.x, P.y, v.x, v.y) < 70) { if (G.inCar) nagGF(m, dt, 'Park it. Get out.'); else if (!near) nagGF(m, dt); else { m.phase = 'tour'; say(g, 'Omg. Ok. Act like we can afford this.', 3); toast('Tour the rooms with her. Follow the markers.'); } }
+    } else if (m.phase === 'tour') {
+      const rm = m.rooms.find((r) => !r.done);
+      if (!rm) { m.phase = 'offer'; say(g, "The realtor's looking at us. Put in an offer. BABE.", 3.5); toast(`Deposit: ${fmtCash(m.price)}. Walk back to the sign with her.`); }
+      else if (dist(P.x, P.y, rm.x, rm.y) < 40) { if (!near) nagGF(m, dt); else { rm.done = true; say(g, pick(GF_LINES.house), 2.5); hearts(g, 2); const left = m.rooms.filter((r) => !r.done).length; if (left) toast(`${rm.name} ✓ · ${left} room${left === 1 ? '' : 's'} left`); } }
+    } else if (dist(P.x, P.y, v.x, v.y) < 60) {
+      if (!near) nagGF(m, dt); else { if (!simpPay(m.price, 'Earnest money deposit')) return failMission('Pre-approval denied. In front of the realtor.'); say(g, 'We are literally homeowners (pending)', 3); return passMission(); }
+    }
+  } else if (m.type === 'shower') {
+    const left = m.items.filter((i) => !i.done);
+    if (left.length) {
+      for (const it of left) if (dist(P.x, P.y, it.x, it.y) < 48) {
+        if (G.inCar) nagGF(m, dt, 'Get out of the car to buy it.');
+        else if (!near) nagGF(m, dt);
+        else { if (!simpPay(it.price, it.what)) return failMission('Card declined. The shower is ruined.'); it.done = true; say(g, pick(GF_LINES.shower), 2.5); const n = m.items.filter((i) => !i.done).length; toast(n ? `${it.what} ✓ · ${n} to go` : "Everything's in the car. GO."); }
+        break;
+      }
+    } else if (dist(P.x, P.y, m.party.x, m.party.y) < 95) {
+      if (!near) nagGF(m, dt); else { say(g, 'WELCOME LITTLE CLANKER!! Ok everyone act surprised', 3.5); hearts(g, 10); return passMission(); }
+    }
+  } else if (m.type === 'brunch') {
+    const v = m.venue;
+    if (m.phase === 'go') {
+      if (dist(P.x, P.y, v.x, v.y) < 70) { if (G.inCar) nagGF(m, dt, 'Park it. Get out.'); else if (!near) nagGF(m, dt); else { if (!simpPay(m.price, 'Bottomless brunch for two')) return failMission('Card declined. Before the mimosas.'); m.phase = 'eat'; g.goal = { x: v.x, y: v.y, face: rand(0, TAU) }; say(g, pick(GF_LINES.brunch), 3); toast('Brunch. Stay with her for 12 seconds.'); } }
+    } else if (m.phase === 'eat') {
+      if (dist(P.x, P.y, v.x, v.y) < 160) m.wait += dt;
+      if (m.wait >= 12) { m.phase = 'photo'; g.goal = null; say(g, `Now a pic at ${m.spot.name} for the grid`, 3); toast(`Photo op: ${m.spot.name}. Stand still with her for 3 seconds.`); }
+    } else if (dist(P.x, P.y, m.spot.x, m.spot.y) < 110 && !G.inCar) {
+      if (!near) nagGF(m, dt);
+      else if (Math.hypot(P.vx, P.vy) < 25) { m.poseT += dt; if (m.poseT >= 3) { floatText(P.x, P.y - 50, '📸', '#ffffff'); sparks(P.x, P.y, 10, '#ffffff', 200); toast('Posted. 3 likes. One is her mom.'); say(g, 'Cute. Delete the one with your eyes closed.', 3); return passMission(); } }
+      else m.poseT = Math.max(0, m.poseT - dt);
+    }
+  } else if (m.type === 'ex') { if (m.target.dead) { say(g, 'Omg. He was kind of a loser anyway.', 3); return passMission(); } }
 }
 function missionObjective() {
   const m = G.mission; if (!m || m.done) return null; const t = Math.max(0, Math.ceil(m.timeLeft));
-  if (m.type === 'tag') { const left = m.spots.filter((x) => !x.done).length; return `TAG UP · ${left} wall${left === 1 ? '' : 's'} left · ${t}s`; }
-  if (m.type === 'driveby') return G.inCar ? `DRIVE-BY · ${m.kills}/${m.need} scrapped · ${t}s` : `DRIVE-BY · get in the lowrider · ${m.kills}/${m.need} · ${t}s`;
-  if (m.type === 'repo') return G.inCar === m.car ? `REPO · bring it to the depot · ${t}s` : `REPO · find the gold ${m.car.type} · ${t}s`;
-  if (m.type === 'hit') return `THE HIT · scrap ${m.target.name} · ${t}s`;
+  if (m.type === 'shop') { const s = m.stops.find((v) => !v.done), left = m.stops.filter((v) => !v.done).length; return `RETAIL THERAPY · ${s ? s.name + ' · ' + fmtCash(s.price) : ''} · ${left} left · ${t}s`; }
+  if (m.type === 'nails') return m.phase === 'go' ? `MANI-PEDI · take her to the salon · ${t}s` : `MANI-PEDI · hold her purse ${Math.ceil(Math.max(0, 25 - m.wait))}s · stay close · ${t}s`;
+  if (m.type === 'openhouse') { if (m.phase === 'go') return `OPEN HOUSE · take her to the showing · ${t}s`; const rm = m.rooms.find((r) => !r.done); return m.phase === 'tour' ? `OPEN HOUSE · tour the ${rm ? rm.name : 'house'} · ${t}s` : `OPEN HOUSE · deposit ${fmtCash(m.price)} at the sign · ${t}s`; }
+  if (m.type === 'shower') { const left = m.items.filter((i) => !i.done); return left.length ? `BABY SHOWER · pick up ${left.map((i) => i.name.toLowerCase()).join(', ')} · ${t}s` : `BABY SHOWER · get to the party · ${t}s`; }
+  if (m.type === 'brunch') return m.phase === 'go' ? `BRUNCH · take her to brunch · ${fmtCash(m.price)} · ${t}s` : m.phase === 'eat' ? `BRUNCH · ${Math.ceil(Math.max(0, 12 - m.wait))}s of mimosas · ${t}s` : `PHOTO OP · ${m.spot.name} · stand still with her · ${t}s`;
+  if (m.type === 'ex') return `THE EX · scrap ${m.target.name} · ${t}s`;
   return null;
 }
 function missionTarget() {
   const m = G.mission; if (!m || m.done) return null;
-  if (m.type === 'tag') { const s = m.spots.find((x) => !x.done); return s && { x: s.x, y: s.y, color: '#ff4d4d' }; }
-  if (m.type === 'driveby') { if (!G.inCar) return { x: m.car.x, y: m.car.y, color: '#ffd25a' }; let best = null, bd = 1e9; for (const r of G.robots) { if (r.dead || r.team !== G.zone.id || r.kind !== 'gang') continue; const d = dist(r.x, r.y, G.player.x, G.player.y); if (d < bd) { bd = d; best = r; } } return best && { x: best.x, y: best.y, color: G.zone.gang.color }; }
-  if (m.type === 'repo') return G.inCar === m.car ? { x: G.world.depot.x, y: G.world.depot.y, color: '#7CFC8A' } : { x: m.car.x, y: m.car.y, color: '#ffd25a' };
-  if (m.type === 'hit') return { x: m.target.x, y: m.target.y, color: '#ff4d4d' };
+  const pt = (v) => v && { x: v.x, y: v.y, color: v.color || GF_PAINT };
+  if (m.type === 'shop') return pt(m.stops.find((v) => !v.done));
+  if (m.type === 'nails') return pt(m.venue);
+  if (m.type === 'openhouse') return m.phase === 'tour' ? pt(m.rooms.find((r) => !r.done)) : pt(m.venue);
+  if (m.type === 'shower') { const left = m.items.filter((i) => !i.done); if (!left.length) return pt(m.party); let best = null, bd = 1e9; for (const it of left) { const d = dist(it.x, it.y, G.player.x, G.player.y); if (d < bd) { bd = d; best = it; } } return pt(best); }
+  if (m.type === 'brunch') return m.phase === 'photo' ? pt(m.spot) : pt(m.venue);
+  if (m.type === 'ex') return { x: m.target.x, y: m.target.y, color: '#ff4d4d' };
   return null;
 }
 function buildMarkers() {
   const L = [];
   if (G.attract || !G.player) { G.markers = L; return; }
-  if (G.world.city && missionAvailable()) { const s = missionSpot(); L.push({ key: 'giver', x: s.x, y: s.y, r: 24, color: '#ffd25a', beam: true }); }
+  if (missionAvailable() && !G.gf.riding) L.push({ key: 'giver', x: G.gf.x, y: G.gf.y, r: 24, color: GF_PAINT, beam: false });
   const m = G.mission;
+  const venue = (key, v, r = 34) => { if (v && !v.done) L.push({ key, x: v.x, y: v.y, r, color: v.color || GF_PAINT, beam: true, label: v.name }); };
   if (m && !m.done) {
-    if (m.type === 'tag') for (const s of m.spots) if (!s.done) L.push({ key: 'tag' + s.x, x: s.x, y: s.y, r: 22, color: '#ff4d4d', beam: true });
-    if (m.type === 'driveby' && !G.inCar) L.push({ key: 'dbcar', x: m.car.x, y: m.car.y, r: 40, color: '#ffd25a', beam: true });
-    if (m.type === 'repo') { if (G.inCar !== m.car) L.push({ key: 'repo', x: m.car.x, y: m.car.y, r: 40, color: '#ffd25a', beam: true }); else L.push({ key: 'depot', x: G.world.depot.x, y: G.world.depot.y, r: 60, color: '#7CFC8A', beam: true }); }
-    if (m.type === 'hit' && !m.target.dead) L.push({ key: 'hit', x: m.target.x, y: m.target.y, r: 30, color: '#ff4d4d', beam: false, follow: m.target });
+    if (m.type === 'shop') m.stops.forEach((v, i) => venue('shop' + i, v));
+    if (m.type === 'nails') venue('salon', m.venue, m.phase === 'go' ? 34 : 60);
+    if (m.type === 'openhouse') { if (m.phase === 'tour') m.rooms.forEach((r, i) => venue('room' + i, r, 22)); else venue('house', m.venue); }
+    if (m.type === 'shower') { const left = m.items.filter((i) => !i.done); if (left.length) left.forEach((v, i) => venue('item' + v.name, v)); else venue('party', m.party, 70); }
+    if (m.type === 'brunch') { if (m.phase === 'photo') venue('photo', m.spot, 60); else venue('brunch', m.venue, m.phase === 'go' ? 34 : 60); }
+    if (m.type === 'ex' && !m.target.dead) L.push({ key: 'ex', x: m.target.x, y: m.target.y, r: 30, color: '#ff4d4d', beam: false, follow: m.target });
   }
   if (G.war) { const c = blockCenter(G.war.block); L.push({ key: 'war', x: c.x, y: c.y, r: 190, color: '#ff4d4d', beam: false, big: true }); }
   if (G.attack) { const c = blockCenter(G.attack.block); L.push({ key: 'attack', x: c.x, y: c.y, r: 190, color: '#ffb000', beam: true, big: true }); }
@@ -2958,12 +3123,13 @@ function buildMarkers() {
 }
 function updateTerritory(dt) {
   if (G.attract) return;
-  updateWar(dt); updateAttacks(dt); updateIncome(dt); updateHomies(dt); updateMission(dt); buildMarkers();
+  updateWar(dt); updateAttacks(dt); updateIncome(dt); updateHomies(dt); updateGF(dt); updateMission(dt); buildMarkers();
   if (G.cine) { G.cine.t -= dt; if (G.cine.t <= 0) G.cine = null; }
 }
 function territoryObjective() {
   const z = G.zone;
   const mo = missionObjective(); if (mo) return mo;
+  if (missionAvailable()) return 'LUCLANKA WANTS SOMETHING · walk up to her and press B';
   if (G.war) { const w = G.war; return (w.outT > 0 ? `GET BACK TO THE BLOCK · ${Math.ceil(12 - w.outT)}s · ` : '') + `GANG WAR · wave ${Math.max(1, w.wave)}/3 · ${w.members.length} left`; }
   if (G.attack) return `DEFEND YOUR TURF · ${G.attack.members.length} attackers · ${Math.ceil(G.attack.t)}s`;
   if (G.liberated) return G.zi < ZONES.length - 1 ? (save.unlocked > G.zi + 1 ? `Turf liberated! Open the MAP to roll into ${ZONES[G.zi + 1].name}` : 'Turf liberated!') : 'All of New England is yours. Free roam, clanker.';
