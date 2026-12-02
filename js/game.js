@@ -430,7 +430,7 @@ function makeBuildings(z, w, R, r) {
   }
 }
 function makePark(z, w, R, r, label, noTrees) {
-  w.parks.push(r); if (noTrees) r.noCourt = true;
+  w.parks.push(r); if (noTrees || label) r.noCourt = true;
   if (label) w.labels.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, text: label });
   if (noTrees) return;
   const n = 9 + Math.floor(R() * 6);
