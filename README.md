@@ -34,6 +34,10 @@ Open http://localhost:8765 for the landing page or http://localhost:8765/play.ht
 - **Motion:** articulated walk cycles, head tracking, dash squash and FOV punch, car body roll/pitch and steering wheels, drift smoke, exhaust, speed lines, 3D shockwave rings, hit markers, death falls.
 - Progress (cash, weapons, upgrades, vices, bolts, liberated turfs) saves in the browser.
 
+## Real South Boston (in progress)
+
+`tools/` holds an offline pipeline that turns OpenStreetMap data into `data/southie.json`, a compact map of the real neighborhood (roads, 6,600 building footprints with heights, water, parks, blocks, props). The game doesn't load it yet; see [docs/SOUTH-BOSTON-PLAN.md](docs/SOUTH-BOSTON-PLAN.md). Map data (c) OpenStreetMap contributors, ODbL.
+
 ## Deploy
 
 It's a static site. The live version is GitHub Pages serving the `main` branch root. Any static host works; keep `play.html`, `js/`, `assets/`, `style.css`, `sw.js`, `manifest.webmanifest` and `icon.svg` together.

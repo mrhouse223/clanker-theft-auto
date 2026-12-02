@@ -2,7 +2,22 @@
 
 Goal: replace the procedural "South Boston" turf with a 3D recreation of the real neighborhood (Broadway, the Point, City Point, Castle Island, Carson Beach, Dorchester Heights, the Seaport edge), playable in the existing engine on desktop and phone.
 
-Status: planning only. Nothing below has been started.
+Status: **data pipeline done** (section 3). Engine work (section 4) not started.
+
+Run it:
+
+```bash
+tools/.venv/bin/python tools/fetch_osm.py      # Overpass -> data/raw/osm.json (cached; --force to refresh)
+tools/.venv/bin/python tools/build_world.py    # -> data/southie.json (1.2 MB, 350 KB gzipped)
+tools/.venv/bin/python tools/preview_svg.py    # -> data/southie-preview.svg, view via data/preview.html
+```
+
+Set up once with `python3 -m venv tools/.venv && tools/.venv/bin/pip install shapely requests`.
+
+What `data/southie.json` holds (all coordinates in decimetres from the bbox's NW corner, +x east, +y south): a road graph (1,453 nodes / 1,919 edges with class, width, name, one-way, bridge and shape points), 6,641 building footprints with estimated heights and a style tag (triple / brick / small / storefront / warehouse / tower / church), sea and water polygons, 134 parks and pitches, Carson Beach, 42 piers, 133 parking lots, 538 city blocks (faces of the street network, for turf), 66 POIs, 226 street-label anchors, 783 props (hydrants, bus stops, lamps, signals, benches) and 460 mapped trees.
+
+Known gaps: heights are estimates for 94% of buildings (OSM has `height`/`building:levels` on only ~380); the BPDA 3D model or MassGIS LiDAR heights would fix that. The west edge of the bbox includes Fort Point Channel and the I-93 interchange; trim to lon -71.058 if we want strictly Southie.
+
 
 ## 1. Where the geometry comes from
 

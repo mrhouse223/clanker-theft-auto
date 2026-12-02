@@ -1,2 +1,5 @@
 .DS_Store
 .claude/settings.local.json
+tools/.venv/
+data/raw/
+data/southie-preview.svg
