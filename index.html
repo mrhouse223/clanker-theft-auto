@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clanker Theft Auto</title>
+<meta name="description" content="Clanker Theft Auto: a 3D robot crime sandbox starring T-01 Tommy, a red-and-gold Unitree R1, taking over Massachusetts and New Hampshire one block at a time. Play free in your browser.">
+<meta property="og:title" content="Clanker Theft Auto">
+<meta property="og:description" content="A 3D robot crime sandbox. Turf wars, homies, lowriders, radio stations. Play free in your browser.">
+<meta property="og:image" content="assets/cover.webp">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #fff7fb; --dim: rgba(255, 247, 251, .7);
+    --pink: #ff3fb4; --magenta: #c21fa0; --orange: #ff8a2a; --gold: #ffc53d; --cyan: #37d6ff; --violet: #4a1670; --night: #16062b;
+    --panel: rgba(28, 8, 48, .72); --line: rgba(255, 63, 180, .35);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--night); color: var(--ink); font-family: 'Rubik', system-ui, sans-serif; overflow-x: hidden; }
+  body::before {
+    content: ''; position: fixed; inset: 0; z-index: -2;
+    background:
+      radial-gradient(ellipse 90% 60% at 50% -10%, #ff8a2a55, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 10% 40%, #ff3fb455, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 95% 70%, #37d6ff33, transparent 60%),
+      linear-gradient(180deg, #2a0a4a 0%, #16062b 55%, #0a0416 100%);
+  }
+  body::after {
+    content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .35;
+    background-image: linear-gradient(transparent 95%, rgba(255, 63, 180, .5) 96%), linear-gradient(90deg, transparent 95%, rgba(255, 63, 180, .5) 96%);
+    background-size: 100% 60px, 60px 100%;
+    mask-image: linear-gradient(180deg, transparent 45%, #000 100%); -webkit-mask-image: linear-gradient(180deg, transparent 45%, #000 100%);
+    transform: perspective(600px) rotateX(55deg); transform-origin: 50% 100%;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+  /* ---------- nav ---------- */
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 400 22px 'Anton', Impact, sans-serif; letter-spacing: 1px; }
+  .brand img { width: 34px; height: 34px; border-radius: 8px; }
+  nav .links { display: flex; gap: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 22px; border-radius: 10px; text-decoration: none; font-weight: 800; letter-spacing: .3px;
+    border: 2px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: var(--ink); transition: transform .12s, box-shadow .2s, background .2s;
+  }
+  .btn:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .12); }
+  .btn.play {
+    font: 400 26px 'Anton', Impact, sans-serif; letter-spacing: 2px; padding: 16px 34px; color: #1a0620; border-color: #fff2;
+    background: linear-gradient(135deg, var(--gold) 0%, var(--orange) 45%, var(--pink) 100%);
+    box-shadow: 0 0 0 3px #1a0620, 0 0 0 5px var(--pink), 0 12px 40px rgba(255, 63, 180, .45), 0 0 60px rgba(255, 138, 42, .35);
+  }
+  .btn.play:hover { box-shadow: 0 0 0 3px #1a0620, 0 0 0 5px var(--cyan), 0 16px 48px rgba(255, 63, 180, .6), 0 0 80px rgba(255, 138, 42, .5); }
+  .btn.play small { font: 600 12px 'Rubik', sans-serif; letter-spacing: 1px; opacity: .8; }
+
+  /* ---------- hero ---------- */
+  .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; padding: 30px 0 70px; }
+  .kicker { font-weight: 800; letter-spacing: 4px; text-transform: uppercase; font-size: 12px; color: var(--gold); text-shadow: 0 0 16px rgba(255, 197, 61, .6); }
+  .logo { margin: 10px 0 6px; line-height: .86; font: 400 clamp(64px, 9.5vw, 132px) 'Anton', Impact, sans-serif; transform: skewX(-7deg); transform-origin: left bottom; }
+  .logo span { display: block; color: #fff; -webkit-text-stroke: 2px #2b0a3d; paint-order: stroke fill;
+    text-shadow: 4px 4px 0 var(--magenta), 8px 8px 0 #2b0a3d, 0 0 30px rgba(255, 63, 180, .5); }
+  .logo .num { display: inline-block; margin-left: 12px; padding: 0 10px; color: transparent; background: linear-gradient(180deg, var(--gold), var(--orange) 50%, var(--pink)); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 0; text-shadow: none; filter: drop-shadow(5px 5px 0 #2b0a3d); }
+  .tag { margin: 18px 0 0; max-width: 560px; font-size: 18px; line-height: 1.55; color: var(--dim); }
+  .tag b { color: var(--ink); }
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 28px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 26px; color: var(--dim); font-size: 13px; font-weight: 600; }
+  .meta span::before { content: '◆ '; color: var(--pink); }
+
+  .poster { position: relative; justify-self: center; width: min(100%, 440px); aspect-ratio: 2 / 3; transform: rotate(2.5deg); }
+  .poster::before { content: ''; position: absolute; inset: -14px; border-radius: 22px; background: linear-gradient(135deg, var(--cyan), var(--pink), var(--orange)); filter: blur(26px); opacity: .55; z-index: -1; }
+  .poster img { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; border: 3px solid #fff; box-shadow: 0 0 0 4px #1a0620, 0 0 0 7px var(--pink), 0 30px 70px rgba(0, 0, 0, .6); display: block; }
+  .poster .sticker { position: absolute; left: -22px; bottom: 34px; padding: 8px 14px; border-radius: 8px; background: var(--gold); color: #1a0620; font: 400 18px 'Anton', Impact, sans-serif; letter-spacing: 1px; transform: rotate(-8deg); box-shadow: 0 8px 20px rgba(0, 0, 0, .4); }
+
+  /* ---------- sections ---------- */
+  h2 { font: 400 clamp(32px, 4.5vw, 52px) 'Anton', Impact, sans-serif; letter-spacing: 1px; margin: 0 0 8px; transform: skewX(-6deg); transform-origin: left; text-shadow: 3px 3px 0 var(--magenta); }
+  .sub { color: var(--dim); margin: 0 0 26px; font-size: 16px; }
+  section { padding: 40px 0; }
+
+  .panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .panel { position: relative; padding: 22px 20px 20px; border-radius: 14px; background: var(--panel); border: 2px solid var(--line); overflow: hidden; min-height: 170px; transition: transform .15s, border-color .2s; }
+  .panel:hover { transform: translateY(-4px); border-color: var(--cyan); }
+  .panel::before { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255, 63, 180, .18), transparent 50%, rgba(55, 214, 255, .12)); pointer-events: none; }
+  .panel .ico { font-size: 30px; margin-bottom: 8px; filter: drop-shadow(0 0 10px rgba(255, 63, 180, .6)); }
+  .panel h3 { margin: 0 0 6px; font: 400 24px 'Anton', Impact, sans-serif; letter-spacing: 1px; color: var(--gold); }
+  .panel p { margin: 0; color: var(--dim); line-height: 1.5; font-size: 14px; }
+
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .shots figure { margin: 0; border-radius: 12px; overflow: hidden; border: 2px solid rgba(255, 255, 255, .12); background: #0d0418; box-shadow: 0 16px 40px rgba(0, 0, 0, .5); transform: rotate(var(--r, 0deg)); transition: transform .2s; }
+  .shots figure:hover { transform: rotate(0) scale(1.03); border-color: var(--pink); }
+  .shots img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
+  .shots figcaption { padding: 10px 12px; font-size: 13px; font-weight: 600; color: var(--dim); }
+
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .controls .panel ul { margin: 6px 0 0; padding-left: 18px; color: var(--dim); line-height: 1.6; font-size: 14px; }
+  kbd { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 6px; background: #fff; color: #1a0620; font: 800 12px 'Rubik', sans-serif; text-align: center; box-shadow: 0 2px 0 var(--magenta); }
+
+  .bottom { text-align: center; padding: 60px 0 40px; }
+  .bottom .logo { display: inline-block; transform: skewX(-7deg); font-size: clamp(40px, 6vw, 76px); margin-bottom: 18px; }
+  footer { padding: 30px 0 50px; color: var(--dim); font-size: 13px; line-height: 1.6; text-align: center; border-top: 1px solid rgba(255, 255, 255, .08); }
+  footer a { color: var(--gold); }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; padding-top: 10px; text-align: center; }
+    .logo, h2 { transform-origin: center; }
+    .tag { margin-left: auto; margin-right: auto; }
+    .cta, .meta { justify-content: center; }
+    .poster { order: -1; width: min(78vw, 360px); transform: rotate(-2deg); }
+    .poster .sticker { left: -10px; }
+    .panels, .shots, .controls { grid-template-columns: 1fr 1fr; }
+    nav .links .btn:not(.play) { display: none; }
+  }
+  @media (max-width: 520px) { .panels, .shots, .controls { grid-template-columns: 1fr; } .btn.play { width: 100%; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="./"><img src="icon.svg" alt="">CLANKER THEFT AUTO</a>
+    <div class="links">
+      <a class="btn" href="#how">How to play</a>
+      <a class="btn" href="https://github.com/mrhouse223/clanker-theft-auto" rel="noopener">GitHub</a>
+      <a class="btn play" href="play.html">PLAY</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <div class="kicker">Compton Dynamics presents · a browser game</div>
+      <h1 class="logo"><span>Clanker</span><span>Theft</span><span>Auto<span class="num">I</span></span></h1>
+      <p class="tag">You're <b>T-01 Tommy</b>, a red-and-gold Unitree R1 in a CRIME beanie. Seven turfs across Massachusetts and New Hampshire, seven robot sets that want you scrapped. Take the blocks, roll with your crew, run the jobs, and keep the radio loud.</p>
+      <div class="cta">
+        <a class="btn play" href="play.html">PLAY NOW <small>FREE · NO INSTALL</small></a>
+        <a class="btn" href="#how">Controls</a>
+      </div>
+      <div class="meta"><span>3D, in your browser</span><span>Desktop &amp; phone</span><span>Saves locally</span><span>No account</span></div>
+    </div>
+    <div class="poster">
+      <img src="assets/cover.webp" alt="Clanker Theft Auto cover art: T-01 Tommy, a red and gold robot in a black CRIME beanie, surrounded by robot gangs, cars, boats and neon city scenes">
+      <div class="sticker">OUT NOW</div>
+    </div>
+  </header>
+
+  <section id="features">
+    <h2>Seven turfs. One red-and-gold clanker.</h2>
+    <p class="sub">South Boston, Cambridge, Salem, Worcester, Manchester, Portsmouth, Mount Washington. Every one run by a different robot gang.</p>
+    <div class="panels">
+      <div class="panel"><div class="ico">🗺️</div><h3>Turf wars</h3><p>Scrap three gang members on a block to start a war. Hold it through three waves and it turns Compton Dynamics red. Owned turf pays income, spawns your crew, and gets attacked back.</p></div>
+      <div class="panel"><div class="ico">🤖</div><h3>Homies</h3><p>Respect ranks you from Scrub to Legend and sets your crew size. Recruit R1s who follow you, fight with you, and lean out the window for drive-bys.</p></div>
+      <div class="panel"><div class="ico">📟</div><h3>Missions</h3><p>The Pager hands out jobs with letterbox title cards: tag rival walls, run a drive-by, repo a stolen car, carry out a hit on a lieutenant.</p></div>
+      <div class="panel"><div class="ico">🚗</div><h3>Lowriders &amp; bikes</h3><p>Jack sedans, vans, pickups, chrome lowriders with hydraulics, and motorcycles that lean into the turn. Hydrants spray. Cruisers chase.</p></div>
+      <div class="panel"><div class="ico">📻</div><h3>Three radio stations</h3><p>G-Funk 92.0, WCLK Boom Bap and Granite FM Synthwave, all generated live, with DJs who know the area.</p></div>
+      <div class="panel"><div class="ico">🍺</div><h3>The Packie &amp; Club Chrome</h3><p>Beer, liquor, smokes and weed with real effects. A dispensary. A strip club with robot dancers where making it rain pays you back.</p></div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <h2>Streets of New England</h2>
+    <p class="sub">Day and night, rain and snow, neon and street lamps. Everything rendered in 3D right in the browser.</p>
+    <div class="shots">
+      <figure style="--r:-1.5deg"><img src="assets/shots/night.jpg" alt="Tommy walking down a lit South Boston street at night"><figcaption>Southie after dark</figcaption></figure>
+      <figure style="--r:1deg"><img src="assets/shots/mission.jpg" alt="Mission title card for The Hit"><figcaption>The Hit: letterbox title cards</figcaption></figure>
+      <figure style="--r:-1deg"><img src="assets/shots/wheel.jpg" alt="Slow-motion weapon wheel"><figcaption>Slow-mo weapon wheel</figcaption></figure>
+      <figure style="--r:1.5deg"><img src="assets/shots/tommy.jpg" alt="Close-up of T-01 Tommy"><figcaption>T-01 Tommy, built on the Unitree R1</figcaption></figure>
+      <figure style="--r:-1deg"><img src="assets/shots/court.jpg" alt="Basketball court by the water"><figcaption>Castle Island courts</figcaption></figure>
+      <figure style="--r:1deg"><img src="assets/shots/mountain.jpg" alt="Snow on Mount Washington"><figcaption>Mount Washington in a squall</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>How to play</h2>
+    <p class="sub">Click the game once to capture the mouse. Esc releases it and pauses. On a phone, your thumbs are the sticks.</p>
+    <div class="controls">
+      <div class="panel"><h3>Keyboard &amp; mouse</h3><ul>
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · mouse to look and aim · click to shoot</li>
+        <li><kbd>Shift</kbd> dash · <kbd>G</kbd> grenade · hold <kbd>Tab</kbd> weapon wheel</li>
+        <li><kbd>E</kbd> jack a car or get out · <kbd>H</kbd> hydraulics · <kbd>Space</kbd> handbrake</li>
+        <li><kbd>R</kbd> recruit a homie (radio while driving) · <kbd>B</kbd> enter a store</li>
+        <li><kbd>V</kbd> vices · <kbd>M</kbd> map · <kbd>Esc</kbd> pause</li>
+      </ul></div>
+      <div class="panel"><h3>Touch</h3><ul>
+        <li>Left thumb moves, right thumb looks</li>
+        <li><b>FIRE</b> auto-aims whoever is in front</li>
+        <li><b>DASH</b>, <b>NADE</b>, <b>CAR</b>, <b>CREW</b>, <b>VICE</b> buttons</li>
+        <li>Tap <b>SWAP</b> to cycle weapons, hold it for the wheel</li>
+        <li>Add to Home Screen for fullscreen</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <div class="bottom">
+    <div class="logo"><span>Ready to ride?</span></div><br>
+    <a class="btn play" href="play.html">PLAY CLANKER THEFT AUTO</a>
+  </div>
+
+  <footer>
+    Starring T-01 Tommy, built on the Unitree R1 and finished by Compton Dynamics. A fan-made browser game: not affiliated with Rockstar, Unitree or Compton Dynamics.<br>
+    Source on <a href="https://github.com/mrhouse223/clanker-theft-auto" rel="noopener">GitHub</a>. Plain HTML, JavaScript and Three.js, no build step.
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,48 @@
+# Clanker Theft Auto
+
+**Play it:** https://mrhouse223.github.io/clanker-theft-auto/ (landing page) · https://mrhouse223.github.io/clanker-theft-auto/play.html (straight into the game)
+
+A 3D, third-person robot crime sandbox in the browser. You're **T-01 Tommy**, a red-and-gold Unitree R1 from Compton Dynamics in a CRIME beanie, taking over robot-gang turf across Massachusetts and New Hampshire with guns, fists, grenades and stolen cars.
+
+## Run it
+
+Plain HTML/JS, no build step. Three.js loads from a CDN. Serve the folder:
+
+```bash
+python3 -m http.server 8765
+```
+
+Open http://localhost:8765 for the landing page or http://localhost:8765/play.html for the game. For a phone, join the same Wi-Fi and open `http://<your-mac's-LAN-IP>:8765`; "Add to Home Screen" runs it fullscreen. Append `?2d` to the URL for the original top-down 2D renderer (also the automatic fallback when WebGL is unavailable).
+
+## What's in it
+
+- **7 turfs**, unlocked in order: South Boston, Cambridge, Salem, Worcester, Manchester NH, Portsmouth NH, Mount Washington. Each has its own gang, boss, landmarks and graffiti.
+- **Combat:** fists, pistol, SMG, shotgun, rail rifle, rocket launcher, grenades, a dodge dash, drive-bys from cars, hit-stop and damage numbers, kill combos that multiply cash.
+- **Robots:** every bot is a Unitree R1 built to photo-measured proportions (egg helmet with the trapezoid visor, disc joints, V-chest, sneaker feet); Tommy wears the Compton Dynamics red/gold finish, gold faceplate and CRIME beanie. Articulated hips/knees/shoulders/elbows, and bots topple over when scrapped.
+- **Turf wars:** every city block is owned by the local gang. Scrap three of them on one block to start a war, hold the block through three waves and it turns Compton Dynamics red. Owned blocks pay income every minute, spawn your crew, and get attacked. Own half the city to draw out the boss.
+- **Respect & crew:** respect from kills, wars and missions ranks you Scrub → Legend and sets how many homies you can roll with. Press R near a crew member to recruit; they follow, fight, and do drive-bys from your car.
+- **Missions:** the Pager (yellow marker by the depot) hands out jobs with letterbox title cards: Tag Up (spray four walls), Drive-By, Repo Man, The Hit.
+- **Vehicles:** sedans, hatches, pickups, vans, lowriders (bigger hop) and motorcycles (fast, crashes hurt). Hydrants spray when you hit them.
+- **Radio:** three procedural stations (G-Funk, boom bap, synthwave) plus off; R cycles them while driving.
+- **Weapon wheel:** hold Tab (or long-press SWAP) for a slow-motion radial weapon picker.
+- **Enemies:** regular gang bots, armored heavies, gang cars that roll up and unload crews, named bounty lieutenants, bosses.
+- **Heat:** police drones at low heat, State Patrol cruisers that chase and drop officers at 3★+.
+- **Cars:** jack parked or moving cars, hydraulic hop (H), handbrake, engine audio, headlights at night.
+- **Stores:** Repair Depot (guns, ammo, armor, grenades, 4 chassis upgrades), the Packie (beer, liquor, cigarettes, scratch tickets), the Dispensary (weed, edibles), Club Chrome (robot dancers, make it rain for a cash-bonus buff).
+- **Vices:** beer and liquor heal and buff punches but make you wobbly; cigarettes steady your aim; weed heals over time and burns off heat faster.
+- **World & lighting:** gradient sky dome with sun, moon and stars, day/night cycle with lit windows, street-lamp and neon bloom, colored neon lights, flashing cruiser lights, lightning in rainstorms, wet-road sheen, ACES tone mapping; rain and snow, 8 hidden golden bolts per turf, procedural G-funk soundtrack.
+- **Motion:** articulated walk cycles, head tracking, dash squash and FOV punch, car body roll/pitch and steering wheels, drift smoke, exhaust, speed lines, 3D shockwave rings, hit markers, death falls.
+- Progress (cash, weapons, upgrades, vices, bolts, liberated turfs) saves in the browser.
+
+## Deploy
+
+It's a static site. The live version is GitHub Pages serving the `main` branch root. Any static host works; keep `play.html`, `js/`, `assets/`, `style.css`, `sw.js`, `manifest.webmanifest` and `icon.svg` together.
+
+## Files
+
+- `js/game.js` also holds the territory/respect/homie/mission systems (search "territory, respect, homies, missions").
+- `js/zones.js`: zone data (grid layout, landmarks, gangs, colors, trash talk). Add a zone here.
+- `js/game.js`: simulation (world gen, AI, combat, cars, police, stores, vices, bounties, HUD) plus the 2D renderer.
+- `js/render3d.js`: the Three.js renderer. Reads the same simulation state and draws it in 3D.
+- `index.html`: the landing page (poster hero, features, controls). `play.html` / `style.css`: the game shell, HUD, menus, stores, touch controls.
+- `sw.js` / `manifest.webmanifest`: offline support and home-screen install.

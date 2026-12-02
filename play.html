@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0b0d">
+<title>Clanker Theft Auto</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Permanent+Marker&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="three"></canvas>
+<canvas id="game"></canvas>
+
+<!-- In-game HUD -->
+<div id="hud" class="hidden">
+  <div id="hud-tl">
+    <div class="bar hp"><div id="hp-fill"></div><span id="hp-text">100</span></div>
+    <div class="bar ar" id="ar-bar"><div id="ar-fill"></div></div>
+    <div id="cash">$0</div>
+    <div id="heat">☆☆☆☆☆</div>
+    <div class="bar rs"><div id="rs-fill"></div><span id="rs-text">RESPECT</span></div>
+    <div id="homies"></div>
+    <div id="clock"></div>
+    <div id="buffs"></div>
+    <div id="combo"><span id="combo-n">x2</span> COMBO <span id="combo-mul"></span><div id="combo-bar"><div id="combo-fill"></div></div></div>
+  </div>
+  <div id="hud-top">
+    <div id="objective"></div>
+    <div id="bounty"></div>
+    <div id="boss-wrap"><div id="boss-name"></div><div class="bar boss"><div id="boss-fill"></div></div></div>
+  </div>
+  <div id="hud-tr">
+    <button id="btn-pause" aria-label="Pause">II</button>
+    <button id="weapon"><div id="weapon-name">PISTOL</div><div id="weapon-ammo">0</div><div id="weapon-nades"></div></button>
+    <div id="minimap-wrap"><canvas id="minimap"></canvas><span>MAP</span></div>
+  </div>
+  <div id="hint"></div>
+  <button id="tb-shop" class="hidden">ENTER</button>
+  <div id="touch-buttons">
+    <button id="tb-vice">VICE</button>
+    <button id="tb-homie">CREW</button>
+    <button id="tb-car" class="dim">CAR</button>
+    <button id="tb-nade">NADE</button>
+    <button id="tb-swap">SWAP</button>
+    <button id="tb-dash">DASH</button>
+    <button id="tb-fire">FIRE</button>
+  </div>
+  <div id="vice-menu" class="hidden">
+    <button id="vm-beer">🍺<span>Beer</span><b>0</b></button>
+    <button id="vm-liquor">🥃<span>Liquor</span><b>0</b></button>
+    <button id="vm-cigs">🚬<span>Cig</span><b>0</b></button>
+    <button id="vm-weed">🌿<span>Weed</span><b>0</b></button>
+  </div>
+  <div id="banner"><div id="banner-title"></div><div id="banner-sub"></div></div>
+  <div id="announce"></div>
+  <div id="toast"></div>
+</div>
+
+<!-- Title -->
+<div id="screen-title" class="screen">
+  <div class="title-wrap">
+    <div class="title-kicker">Compton Dynamics presents</div>
+    <h1 class="logo"><span>Clanker</span><span>Theft Auto</span></h1>
+    <div class="starring">starring <b>T-01 Tommy</b></div>
+    <p class="tagline">Seven turfs across Mass &amp; New Hampshire. Seven robot sets. One red-and-gold R1 in a CRIME beanie.</p>
+    <div class="menu">
+      <button id="btn-play" class="btn primary">Play</button>
+      <button id="btn-help" class="btn">How to play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Zone map -->
+<div id="screen-map" class="screen hidden">
+  <div class="panel map-panel">
+    <div class="map-head">
+      <div>
+        <h2>Choose your turf</h2>
+        <div class="map-sub"><span id="map-progress"></span> · <span id="map-cash"></span></div>
+      </div>
+      <button id="btn-map-back" class="btn small">Back</button>
+    </div>
+    <div id="zone-list"></div>
+  </div>
+</div>
+
+<!-- Stores -->
+<div id="screen-shop" class="screen hidden">
+  <div class="panel shop-panel">
+    <div class="map-head">
+      <div>
+        <h2 id="shop-title">Repair Depot</h2>
+        <div class="map-sub"><span id="shop-sub"></span> · Cash <span id="shop-cash"></span></div>
+      </div>
+      <button id="btn-shop-close" class="btn small">Done</button>
+    </div>
+    <div id="shop-list"></div>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="screen-pause" class="screen hidden">
+  <div class="panel small-panel">
+    <h2>Paused</h2>
+    <div class="menu col">
+      <button id="btn-resume" class="btn primary">Resume</button>
+      <button id="btn-pmap" class="btn">Zone map</button>
+      <button id="btn-phelp" class="btn">Controls</button>
+      <button id="btn-sound" class="btn">Sound: On</button>
+      <button id="btn-music" class="btn">Music: On</button>
+      <button id="btn-quit" class="btn">Quit to title</button>
+      <button id="btn-reset" class="btn danger">Reset progress</button>
+    </div>
+  </div>
+</div>
+
+<!-- Help -->
+<div id="screen-help" class="screen hidden">
+  <div class="panel help-panel">
+    <h2>How to play</h2>
+    <p>You're <b>T-01 Tommy</b>, a red-and-gold Unitree R1 from Compton Dynamics. Every turf is run by a robot set. Scrap enough of them to draw out the boss, take the boss down, and the turf is yours. That unlocks the next one.</p>
+    <div class="help-cols">
+      <div>
+        <h3>Keyboard &amp; mouse</h3>
+        <ul>
+          <li><b>Click</b> the game to grab the mouse · <b>Mouse</b> look &amp; aim</li>
+          <li><b>WASD</b> move / drive · <b>Click</b> shoot / punch</li>
+          <li><b>Shift</b> dash (dodges bullets) · <b>G</b> grenade</li>
+          <li><b>E</b> jack a car / get out · <b>Click</b> in a car = drive-by</li>
+          <li><b>H</b> hydraulics hop · <b>Space</b> handbrake</li>
+          <li><b>Hold Tab</b> weapon wheel · <b>1–6</b>, <b>Q</b>, scroll — quick switch</li>
+          <li><b>R</b> in a car — change radio station</li>
+          <li><b>V</b> vices · <b>7</b> beer · <b>8</b> liquor · <b>9</b> cig · <b>0</b> weed</li>
+          <li><b>R</b> recruit / dismiss a Compton Dynamics homie</li>
+          <li><b>B</b> enter a store · <b>M</b> map · <b>Esc</b> pause</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Touch</h3>
+        <ul>
+          <li><b>Left thumb</b> — move / steer</li>
+          <li><b>Right thumb drag</b> — look around</li>
+          <li><b>FIRE</b> — shoot (auto-aims at whoever's in front)</li>
+          <li><b>DASH</b> dodge (HOP in a car) · <b>NADE</b> grenade</li>
+          <li><b>CAR</b> jack / exit · tap <b>SWAP</b> to cycle, hold for the wheel · <b>VICE</b> vices</li>
+          <li><b>CREW</b> recruit a homie (becomes <b>RADIO</b> in a car)</li>
+          <li>Tap the <b>minimap</b> for the zone map</li>
+        </ul>
+      </div>
+    </div>
+    <h3>Street smarts</h3>
+    <ul>
+      <li><b>Heat ★</b> comes from hurting civilians, jacking cars and fighting cops. Police drones show up first. At 3★ State Patrol cruisers chase you and drop off officers.</li>
+      <li><b>Repair Depot</b> (green +) sells guns, ammo, armor, grenades and chassis upgrades. Drive in to repaint your ride and clear heat for $50.</li>
+      <li><b>Packie</b> ($) sells beer, liquor, smokes and scratch tickets. The <b>Dispensary</b> (✿) sells weed. <b>Club Chrome</b> (♥) is where you make it rain for a scrap bonus.</li>
+      <li><b>Turf wars:</b> scrap 3 gang members on one block to start a war, survive 3 waves and the block is yours. Owned blocks pay income every minute, spawn your crew, and get attacked. Own half the city to draw out the boss.</li>
+      <li><b>Respect</b> comes from kills, wars and missions. Higher respect means a bigger crew. <b>Homies</b> follow you, fight with you and do drive-bys from your car.</li>
+      <li><b>The Pager</b> (yellow marker by the depot) hands out jobs: tagging, drive-bys, repos, hits.</li>
+      <li><b>Bounties ★</b> pop up for named lieutenants. Chain kills for a <b>combo</b> cash multiplier.</li>
+      <li>Each turf hides <b>8 golden bolts</b>. They're worth $150 each, plus a bonus for finding all 8.</li>
+    </ul>
+    <div class="menu"><button id="btn-help-close" class="btn primary">Got it</button></div>
+  </div>
+</div>
+
+<!-- Death -->
+<div id="screen-dead" class="screen hidden dead">
+  <div class="dead-title">Scrapped</div>
+  <div id="dead-sub"></div>
+</div>
+
+<div id="rotate-hint">Rotate to landscape for the best ride</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="js/zones.js"></script>
+<script src="js/render3d.js"></script>
+<script src="js/game.js"></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>
