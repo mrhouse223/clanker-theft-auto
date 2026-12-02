@@ -116,6 +116,30 @@ window.Render3D = function (api) {
     g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (rnd() < 0.45) { g.fillStyle = rnd() < 0.7 ? '#ffd890' : '#a8d8ff'; g.fillRect(i * 64 + 14, j * 64 + 12, 36, 30); }
   }, true);
+  const brickTex = canvasTex(256, 256, (g) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 8) for (let x = -16; x < 256; x += 16) { const ox = (y / 8) % 2 ? 8 : 0; g.fillStyle = `rgba(${90 + rnd() * 30 | 0},${40 + rnd() * 20 | 0},${30 + rnd() * 15 | 0},.28)`; g.fillRect(x + ox + 1, y + 1, 14, 6); }
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      g.fillStyle = '#e9e4d8'; g.fillRect(i * 64 + 11, j * 64 + 9, 42, 36);
+      g.fillStyle = '#2b3340'; g.fillRect(i * 64 + 14, j * 64 + 12, 36, 30);
+      g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(i * 64 + 14, j * 64 + 12, 36, 5); g.fillStyle = '#e9e4d8'; g.fillRect(i * 64 + 31, j * 64 + 12, 2, 30);
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(i * 64 + 11, j * 64 + 45, 42, 3);
+    }
+  }, true);
+  const clapTex = canvasTex(256, 256, (g) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 8) { g.fillStyle = 'rgba(0,0,0,.13)'; g.fillRect(0, y + 6, 256, 2); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, y, 256, 1); }
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const bay = i % 2 === 0;
+      g.fillStyle = '#f4f1ea'; g.fillRect(i * 64 + 8, j * 64 + 8, bay ? 48 : 40, 40);
+      g.fillStyle = '#26303a'; g.fillRect(i * 64 + 12, j * 64 + 12, bay ? 40 : 32, 32);
+      g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(i * 64 + 12, j * 64 + 12, bay ? 40 : 32, 5);
+      g.fillStyle = '#f4f1ea'; g.fillRect(i * 64 + (bay ? 31 : 27), j * 64 + 12, 2, 32); g.fillRect(i * 64 + 12, j * 64 + 27, bay ? 40 : 32, 2);
+      g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(i * 64 + 8, j * 64 + 48, bay ? 48 : 40, 3);
+    }
+  }, true);
+  const SIDING = ['#d9d2c0', '#b8c4c9', '#c9b89a', '#9fb3a0', '#d1a9a0', '#e3d7bd', '#aab4bf', '#c7c0a8'];
+  const AWNING = ['#c0392b', '#1f6f50', '#2c4a7a', '#8e44ad', '#b8860b', '#1a1a1a'];
   const crateTex = canvasTex(64, 64, (g) => {
     g.fillStyle = '#9a7448'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#5c4228'; g.lineWidth = 5; g.strokeRect(3, 3, 58, 58);
     g.beginPath(); g.moveTo(5, 5); g.lineTo(59, 59); g.stroke(); g.lineWidth = 2; for (let y = 16; y < 64; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke(); }
@@ -139,6 +163,7 @@ window.Render3D = function (api) {
   }
 
   // ------------------------------------------------------------ zone (static world)
+  const birds = [];
   let zone = null, zoneRes = [], bldgMats = [], lampPos = [], lampBulbs = null, waterMesh = [], lastEmis = -1, lighthouses = [], groundMat = null, groundTex = null, groundSize = 2048;
   const track = (o) => { zoneRes.push(o); return o; };
   function clearZone() {
@@ -207,9 +232,15 @@ window.Render3D = function (api) {
       }
       const geo = track(new THREE.BoxGeometry(s.w, h3, s.h)); scaleUV(geo, s.w, h3, s.h);
       let wallColor = s.color, roofColor = shadeHex(s.color, -0.25);
+      const plain = s.depot || s.store || s.dome || s.gable || s.mill || s.cabin || s.tower;
+      const facade = plain ? (s.tower ? 'glass' : 'plain') : h3 < 190 && Math.min(s.w, s.h) < 110 ? 'triple' : h3 < 330 ? 'brick' : 'glass';
+      const seed = ((s.x * 7 + s.y * 13) | 0) % 1000 / 1000;
+      if (facade === 'triple') { wallColor = SIDING[Math.floor(seed * SIDING.length)]; roofColor = '#4a4a4e'; }
+      else if (facade === 'brick') { wallColor = ['#9a4a35', '#8a3f2e', '#a85a40', '#7d4a3a', '#b26b4a', '#6f5a52'][Math.floor(seed * 6)]; roofColor = '#3f3a38'; }
       if (s.tower) { wallColor = '#7fa6c4'; roofColor = '#3d4f5e'; }
       if (th.snow && !s.depot && !s.store) roofColor = '#eef3f6';
-      const side = track(new THREE.MeshLambertMaterial({ color: wallColor, map: winTex, emissive: s.store ? STORES[s.store].neon : '#ffcf7a', emissiveMap: winLit, emissiveIntensity: 0 }));
+      const faceMap = facade === 'triple' ? clapTex : facade === 'brick' ? brickTex : winTex;
+      const side = track(new THREE.MeshLambertMaterial({ color: wallColor, map: faceMap, emissive: s.store ? STORES[s.store].neon : '#ffcf7a', emissiveMap: winLit, emissiveIntensity: 0 }));
       bldgMats.push(side);
       const roof = lam(roofColor);
       const m = new THREE.Mesh(geo, [side, side, roof, roof, side, side]);
@@ -223,6 +254,17 @@ window.Render3D = function (api) {
       if (s.tower) { const an = new THREE.Mesh(GEO.cyl, M.chrome); an.scale.set(2, 120, 2); an.position.set(cx, h3 + 60, cz); zone.add(an); const bl = new THREE.Mesh(GEO.sphere, glow('#ff2020', 2)); bl.scale.setScalar(5); bl.position.set(cx, h3 + 122, cz); zone.add(bl); }
       if (s.store) { const n = new THREE.Mesh(GEO.box, glow(STORES[s.store].neon, 1.6)); n.scale.set(s.w * 0.9, 5, 3); n.position.set(cx, h3 - 20, s.y + s.h + 1.6); zone.add(n); neonPos.push({ x: cx, y: h3 - 14, z: s.y + s.h + 14, color: new THREE.Color(STORES[s.store].neon), kind: s.store }); }
       if (s.label) addLabel(s, h3 + (s.dome ? Math.min(s.w, s.h) * 0.42 + 40 : s.gable ? 120 : 34));
+      // New England dressing: porches and chimneys on triple-deckers, fire escapes and storefront awnings on brick blocks
+      if (facade === 'triple') {
+        const floors = Math.max(2, Math.min(3, Math.round(h3 / 60))), pw = Math.min(s.w * 0.6, 70), fz = s.y + s.h + 1;
+        for (let f = 0; f < floors; f++) { const y = 18 + f * (h3 / floors); const slab = new THREE.Mesh(GEO.box, lam('#e8e2d4')); slab.scale.set(pw, 2.5, 14); slab.position.set(cx, y, fz + 7); slab.castShadow = !mobile; zone.add(slab); const rail = new THREE.Mesh(GEO.box, lam('#f4f1ea')); rail.scale.set(pw, 1.2, 1); rail.position.set(cx, y + 12, fz + 13.5); zone.add(rail); }
+        for (const dx of [-pw / 2 + 2, pw / 2 - 2]) { const post = new THREE.Mesh(GEO.box, lam('#f4f1ea')); post.scale.set(2, h3 - 10, 2); post.position.set(cx + dx, (h3 - 10) / 2 + 10, fz + 13); zone.add(post); }
+        const roofSlab = new THREE.Mesh(GEO.box, lam(roofColor)); roofSlab.scale.set(pw + 4, 3, 16); roofSlab.position.set(cx, h3 + 1, fz + 7); zone.add(roofSlab);
+        const ch = new THREE.Mesh(GEO.box, lam('#6b3a2a')); ch.scale.set(7, 14, 7); ch.position.set(s.x + 10 + seed * (s.w - 20), h3 + 6, s.y + 10); zone.add(ch);
+      } else if (facade === 'brick') {
+        if (seed > 0.35) { const fx = s.x - 0.5, floors = Math.floor(h3 / 60); for (let f = 1; f <= floors; f++) { const pl = new THREE.Mesh(GEO.box, lam('#2a2c30')); pl.scale.set(6, 1.2, 26); pl.position.set(fx - 3, f * 60 - 8, cz); zone.add(pl); const lad = new THREE.Mesh(GEO.box, lam('#2a2c30')); lad.scale.set(1, 50, 1.2); lad.position.set(fx - 5.5, f * 60 - 34, cz + 10); zone.add(lad); } for (const dz of [-13, 13]) { const rail = new THREE.Mesh(GEO.box, lam('#2a2c30')); rail.scale.set(1, h3 - 50, 1); rail.position.set(fx - 6, (h3 - 50) / 2 + 20, cz + dz); zone.add(rail); } }
+        if (h3 >= 100 && seed < 0.7) { const col = AWNING[Math.floor(seed * 9) % AWNING.length], aw = new THREE.Mesh(GEO.box, lam(col)); aw.scale.set(s.w * 0.7, 2, 12); aw.position.set(cx, 20, s.y + s.h + 6); aw.rotation.x = 0.35; aw.castShadow = !mobile; zone.add(aw); const sign = new THREE.Mesh(GEO.box, lam('#f4f1ea', { emissive: col, emissiveIntensity: 0.35 })); sign.scale.set(s.w * 0.5, 7, 1.5); sign.position.set(cx, 30, s.y + s.h + 1); zone.add(sign); neonPos.push({ x: cx, y: 30, z: s.y + s.h + 8, color: new THREE.Color(col), kind: 'shop' }); }
+      }
     }
     function addLabel(s, y) {
       const neon = s.neon || (s.depot ? '#7CFC8A' : null);
@@ -241,7 +283,8 @@ window.Render3D = function (api) {
     const trunkMat = track(new THREE.MeshLambertMaterial({ color: 0xffffff })), leafMat = track(new THREE.MeshLambertMaterial({ color: 0xffffff }));
     const trunkGeo = track(new THREE.CylinderGeometry(0.7, 1, 1, 6)), leafGeo = track(new THREE.IcosahedronGeometry(1, 1)), pineGeo = track(new THREE.ConeGeometry(1, 1, 8));
     inst(trunkGeo, trunkMat, trees, (t, o, c) => { const hh = t.pine ? t.r * 2.2 : t.r * 2.6; o.position.set(t.x, hh / 2, t.y); o.scale.set(t.r * 0.28, hh, t.r * 0.28); o.rotation.set(0, 0, 0); c.set('#5a4030'); });
-    inst(leafGeo, leafMat, leafy, (t, o, c) => { o.position.set(t.x, t.r * 3.4, t.y); o.scale.set(t.r * 1.5, t.r * 1.35, t.r * 1.5); o.rotation.set(t.shade * 3, t.shade * 5, 0); c.set(th.tree).offsetHSL(0, 0, (t.shade - 0.5) * 0.12); });
+    const AUTUMN = ['#c7692c', '#d9a52b', '#a63a2a', '#7a8f3a', '#b8542a'], fall = z.state === 'MA';
+    inst(leafGeo, leafMat, leafy, (t, o, c) => { o.position.set(t.x, t.r * 3.4, t.y); o.scale.set(t.r * 1.5, t.r * 1.35, t.r * 1.5); o.rotation.set(t.shade * 3, t.shade * 5, 0); if (fall && t.shade > 0.45) c.set(AUTUMN[Math.floor(t.shade * 11) % AUTUMN.length]).offsetHSL(0, 0, (t.shade - 0.5) * 0.1); else c.set(th.tree).offsetHSL(0, 0, (t.shade - 0.5) * 0.12); });
     inst(pineGeo, track(new THREE.MeshLambertMaterial({ color: 0xffffff })), pines, (t, o, c) => { o.position.set(t.x, t.r * 4.2, t.y); o.scale.set(t.r * 1.5, t.r * 5.5, t.r * 1.5); o.rotation.set(0, t.shade * 6, 0); c.set(th.tree).offsetHSL(0, 0, (t.shade - 0.5) * 0.1); });
     if (th.snow) inst(pineGeo, track(new THREE.MeshLambertMaterial({ color: 0xffffff })), pines, (t, o, c) => { o.position.set(t.x, t.r * 6.1, t.y); o.scale.set(t.r * 0.75, t.r * 2, t.r * 0.75); o.rotation.set(0, t.shade * 6, 0); c.set('#f4f8fb'); });
     for (const f of w.trees.filter((t) => t.fountain)) {
@@ -259,6 +302,35 @@ window.Render3D = function (api) {
       poles.castShadow = true; zone.add(poles, lampBulbs);
     } else {
       lampPos = w.solids.filter((s) => s.cabin || s.depot || s.store).map((s) => [s.x + s.w / 2, s.y + s.h + 20]);
+    }
+    // harbor: piers with boats, buoys and gulls along an east/north waterfront
+    birds.length = 0;
+    if (z.water && z.water.side) {
+      const east = z.water.side === 'east', edge = z.water.at;
+      const pierMat = lam('#8a6a48'), pileMat = lam('#4a3a2c');
+      for (let k = 1; k <= 5; k++) {
+        const along = k * 520 + 180, px = east ? edge - 10 : along, pz = east ? along : edge + 10;
+        const pier = new THREE.Mesh(GEO.box, pierMat); pier.scale.set(east ? 170 : 20, 5, east ? 20 : 170); pier.position.set(east ? px + 75 : px, 7, east ? pz : pz - 75); pier.castShadow = true; zone.add(pier);
+        for (let q = 0; q < 5; q++) for (const sd of [-1, 1]) { const pile = new THREE.Mesh(GEO.cyl, pileMat); pile.scale.set(2, 16, 2); pile.position.set(east ? px + 15 + q * 35 : px + sd * 8, 4, east ? pz + sd * 8 : pz - 15 - q * 35); zone.add(pile); }
+        if (k % 2) { const bx = east ? px + 90 : px + 26, bz = east ? pz + 26 : pz - 90, hull = new THREE.Mesh(GEO.box, lam(['#f2f2f2', '#2c6fbb', '#1f1f22'][k % 3])); hull.scale.set(east ? 44 : 14, 8, east ? 14 : 44); hull.position.set(bx, 4, bz); hull.rotation.y = east ? 0 : Math.PI / 2; zone.add(hull); const cab = new THREE.Mesh(GEO.box, lam('#e8e2d4')); cab.scale.set(east ? 16 : 11, 9, east ? 11 : 16); cab.position.set(east ? bx - 6 : bx, 12, east ? bz : bz + 6); zone.add(cab); const mast = new THREE.Mesh(GEO.cyl, M.chrome); mast.scale.set(0.8, 40, 0.8); mast.position.set(bx, 30, bz); zone.add(mast); }
+      }
+      for (let k = 0; k < 10; k++) { const b = new THREE.Mesh(GEO.sphere, lam(k % 2 ? '#c0392b' : '#f4f1ea')); b.scale.setScalar(4); b.position.set(east ? edge + 120 + Math.random() * 500 : Math.random() * W, 3, east ? Math.random() * H : edge - 120 - Math.random() * 400); zone.add(b); waterMesh.push(b); }
+      for (let k = 0; k < 10; k++) { const g = new THREE.Group(); for (const sd of [-1, 1]) { const wing = new THREE.Mesh(GEO.box, lam('#f4f4f4')); wing.scale.set(2, 0.6, 9); wing.position.z = sd * 4.5; wing.rotation.x = sd * 0.35; g.add(wing); } const cx0 = east ? edge + 60 + Math.random() * 300 : Math.random() * W, cz0 = east ? Math.random() * H : edge - 60 - Math.random() * 300; zone.add(g); birds.push({ g, cx: cx0, cz: cz0, r: 40 + Math.random() * 90, h: 120 + Math.random() * 90, ph: Math.random() * TAU, sp: 0.4 + Math.random() * 0.5 }); }
+    }
+    // Castle Island: Fort Independence, a granite pentagon on the park
+    const fortLabel = w.labels.find((l) => l.text === 'CASTLE ISLAND');
+    if (fortLabel) {
+      const fcx = fortLabel.x, fcz = fortLabel.y - 40, R0 = 95, gran = lam('#8a8f94'), dark = lam('#6b7075');
+      for (let i = 0; i < 5; i++) {
+        const a0 = (i / 5) * TAU - Math.PI / 2, a1 = ((i + 1) / 5) * TAU - Math.PI / 2;
+        const mx = (Math.cos(a0) + Math.cos(a1)) / 2 * R0, mz = (Math.sin(a0) + Math.sin(a1)) / 2 * R0, len = 2 * R0 * Math.sin(Math.PI / 5);
+        const wall = new THREE.Mesh(GEO.box, gran); wall.scale.set(len, 26, 10); wall.position.set(fcx + mx, 13, fcz + mz); wall.rotation.y = -Math.atan2(Math.sin(a1) - Math.sin(a0), Math.cos(a1) - Math.cos(a0)); wall.castShadow = true; wall.receiveShadow = true; zone.add(wall);
+        const bast = new THREE.Mesh(GEO.box, dark); bast.scale.set(22, 32, 22); bast.position.set(fcx + Math.cos(a0) * R0, 16, fcz + Math.sin(a0) * R0); bast.rotation.y = -a0; bast.castShadow = true; zone.add(bast);
+        for (let c = 0; c < 3; c++) { const can = new THREE.Mesh(GEO.cyl, lam('#1f2124')); can.scale.set(1.6, 14, 1.6); can.rotation.z = Math.PI / 2; can.rotation.y = -(a0 + a1) / 2 + Math.PI / 2; can.position.set(fcx + Math.cos((a0 + a1) / 2) * (R0 - 6) + (c - 1) * 0 , 28, fcz + Math.sin((a0 + a1) / 2) * (R0 - 6)); if (c === 1) zone.add(can); }
+      }
+      const pole = new THREE.Mesh(GEO.cyl, M.chrome); pole.scale.set(1.5, 90, 1.5); pole.position.set(fcx, 45, fcz); zone.add(pole);
+      const flag = new THREE.Mesh(GEO.box, lam('#c0392b', { emissive: '#3a0a0a' })); flag.scale.set(26, 16, 1); flag.position.set(fcx + 13, 80, fcz); zone.add(flag); zone.userData.fortFlag = flag;
+      const sp = textSprite('FORT INDEPENDENCE', { font: '"Pirata One", serif', color: '#ffffff', size: 22 }); sp.position.set(fcx, 60, fcz); zone.add(sp); zoneRes.push(sp.material.map, sp.material);
     }
     // street props: hydrants, mail boxes, basketball hoops, courts
     propMeshes.clear();
@@ -735,6 +807,8 @@ window.Render3D = function (api) {
     coneMat.opacity = n * 0.16;
     for (const wm of waterMesh) wm.material.opacity = 0.45 + Math.sin(G.time * 0.8) * 0.05;
     if (zone && zone.userData.flag) zone.userData.flag.rotation.y = Math.sin(G.time * 2) * 0.15;
+    if (zone && zone.userData.fortFlag) zone.userData.fortFlag.rotation.y = Math.sin(G.time * 2.3) * 0.2;
+    for (const b of birds) { const a = G.time * b.sp + b.ph; b.g.position.set(b.cx + Math.cos(a) * b.r, b.h + Math.sin(G.time * 1.7 + b.ph) * 6, b.cz + Math.sin(a) * b.r); b.g.rotation.y = -a; b.g.children[0].rotation.x = -0.35 + Math.sin(G.time * 9 + b.ph) * 0.4; b.g.children[1].rotation.x = 0.35 - Math.sin(G.time * 9 + b.ph) * 0.4; }
     // dynamic lamps
     lampT -= dt;
     if (lampT <= 0) {

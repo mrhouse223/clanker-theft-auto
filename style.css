@@ -116,6 +116,14 @@ body:not(.mode3d) #tb-fire { display: none; }
 #vice-menu span { font: 400 12px var(--tag); }
 #vice-menu b { font-size: 13px; color: var(--gold); }
 
+#yt-wrap { position: absolute; left: calc(14px + var(--safe-l)); bottom: calc(14px + var(--safe-b)); width: 236px; background: rgba(8,8,10,.92); border: 2px solid var(--gold-d); border-radius: 10px; overflow: hidden; pointer-events: auto; z-index: 5; }
+#yt-wrap iframe, #yt-wrap #yt { display: block; width: 236px; height: 200px; }
+#yt-wrap.mini #yt, #yt-wrap.mini iframe { display: none; }
+#yt-wrap .yt-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+#yt-wrap .yt-bar span { flex: 1; font: 400 12px var(--tag); color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#yt-wrap .yt-bar button { width: 26px; height: 24px; border-radius: 6px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); font-size: 12px; }
+body.touch #yt-wrap { bottom: calc(240px + var(--safe-b)); width: 200px; }
+body.touch #yt-wrap iframe, body.touch #yt-wrap #yt { width: 200px; height: 200px; }
 #banner { position: absolute; top: 28%; left: 0; right: 0; text-align: center; opacity: 0; pointer-events: none; }
 #banner.show { animation: bannerIn 3.8s ease forwards; }
 #banner-title { font: 400 clamp(40px, 8vw, 88px) var(--gothic); color: var(--gold); text-shadow: 4px 4px 0 #000, -2px -2px 0 #000, 0 0 30px rgba(196,30,30,.6); line-height: 1; }

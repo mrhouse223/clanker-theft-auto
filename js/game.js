@@ -63,7 +63,7 @@ const SFX = (() => {
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
       master = ac.createGain(); master.gain.value = muted ? 0 : 0.45; master.connect(ac.destination);
-      mgain = ac.createGain(); mgain.gain.value = musicOn ? 0.55 : 0; mgain.connect(master);
+      musicOn = false; mgain = ac.createGain(); mgain.gain.value = 0; mgain.connect(master);
       mNext = ac.currentTime + 0.2; mTimer = setInterval(sched, 50);
       nbuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -916,7 +916,7 @@ function toggleCar() {
     civ.state = 'flee'; civ.fleeT = 6; civ.fx = c.x; civ.fy = c.y; say(civ, pick(['My ride!', 'Carjacker!', 'Hey! I was driving that!', 'Call the drones!']));
     addHeat(0.35); floatText(c.x, c.y - 26, 'JACKED!', '#ffd25a');
   }
-  if (c.cop) { addHeat(1); toast('You stole a State Patrol cruiser. Bold.'); } else if (Math.random() < 0.6) toast(`📻 ${STATIONS[SFX.station].name} — ${pick(STATIONS[SFX.station].dj)}`);
+  if (c.cop) { addHeat(1); toast('You stole a State Patrol cruiser. Bold.'); } else if (Math.random() < 0.6) toast(`📻 ${STATIONS[RADIOX.station].name} — ${pick(STATIONS[RADIOX.station].dj)}`);
   c.driver = 'player'; c.parked = false; G.inCar = c; SFX.door();
 }
 function exitCar(eject) {
@@ -2119,7 +2119,7 @@ function setTouchUI(on) { document.body.classList.toggle('touch', on); }
 function togglePause() {
   if (!G.running || G.attract) return;
   if (G.paused) { G.paused = false; hide('screen-pause'); }
-  else { G.paused = true; show('screen-pause'); $('btn-sound').textContent = 'Sound: ' + (SFX.muted ? 'Off' : 'On'); $('btn-music').textContent = 'Music: ' + (SFX.musicOn ? 'On' : 'Off'); }
+  else { G.paused = true; show('screen-pause'); $('btn-sound').textContent = 'Sound: ' + (SFX.muted ? 'Off' : 'On'); $('btn-music').textContent = 'Radio: ' + STATIONS[RADIOX.station].name.split(' ·')[0]; }
 }
 function openMap() {
   if (G.running && !G.attract) { G.paused = true; writeSave(); }
@@ -2192,6 +2192,7 @@ function startZone(idx) {
   setupZone(idx, false);
   G.running = true; G.paused = false;
   hide('screen-title'); hide('screen-map'); hide('screen-pause'); hide('screen-dead'); show('hud');
+  startRadio();
   const z = G.zone;
   banner(z.name.toUpperCase(), (z.state === 'MA' ? 'Massachusetts' : 'New Hampshire') + ' · ' + z.gang.name + ' turf');
   if (G.liberated) setTimeout(() => toast('This turf is already liberated. Rival crews still roll through.'), 1200);
@@ -2224,10 +2225,68 @@ function respawn() {
 }
 
 // ---------------------------------------------------------------- flavor
-const STATIONS = [{ name: 'G-FUNK 92.0', dj: ['Rollin\' on chrome, New England', 'Whistle lead, low ride, you know the vibe', 'This one goes out to every R1 on Broadway'] }, { name: 'WCLK 101.7 BOOM BAP', dj: ['Dusty drums for dusty robots', 'Wicked raw, all day', 'Straight outta Worcester, baby'] }, { name: 'GRANITE FM SYNTHWAVE', dj: ['Live free, drive fast', 'Neon over the Merrimack tonight', 'Synths colder than Mount Washington'] }, { name: 'RADIO OFF', dj: ['Just the engine and your thoughts'] }];
+const YT_DEFAULT_LIST = 'PLgtFJ5i1fDDfDJLRbngoRNdFDRTt0pEqu';
+const STATIONS_OLD = [{ name: 'G-FUNK 92.0', dj: ['Rollin\' on chrome, New England', 'Whistle lead, low ride, you know the vibe', 'This one goes out to every R1 on Broadway'] }, { name: 'WCLK 101.7 BOOM BAP', dj: ['Dusty drums for dusty robots', 'Wicked raw, all day', 'Straight outta Worcester, baby'] }, { name: 'GRANITE FM SYNTHWAVE', dj: ['Live free, drive fast', 'Neon over the Merrimack tonight', 'Synths colder than Mount Washington'] }, { name: 'RADIO OFF', dj: ['Just the engine and your thoughts'] }];
+const STATIONS = [
+  { name: 'RUTHLESS RADIO · Eazy-E', dj: ['Straight outta the speakers', 'Compton to Southie, no commercials', 'Real music only in this ride'] },
+  { name: 'MY MUSIC · your files', dj: ['Your tracks, your city', 'Press R to skip'] },
+  { name: 'RADIO OFF', dj: ['Just the engine and your thoughts'] },
+];
+const RADIOX = { yt: null, ytReady: false, ytFailed: false, ytList: null, local: null, files: [], idx: 0, station: 0, started: false };
+function ytListId() { try { return localStorage.getItem('cta_yt_list') || YT_DEFAULT_LIST; } catch (e) { return YT_DEFAULT_LIST; } }
+function ensureYT(cb) {
+  if (window.YT && window.YT.Player) return cb();
+  const prev = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { if (prev) prev(); cb(); };
+  if (!document.getElementById('yt-api')) { const sc = document.createElement('script'); sc.id = 'yt-api'; sc.src = 'https://www.youtube.com/iframe_api'; sc.onerror = () => { RADIOX.ytFailed = true; radioFallback('YouTube is blocked here'); }; document.head.appendChild(sc); setTimeout(() => { if (!RADIOX.ytReady && !RADIOX.ytFailed && RADIOX.station === 0) { RADIOX.ytFailed = true; radioFallback('YouTube did not load'); } }, 9000); }
+}
+function radioFallback(why) { show('yt-wrap'); $('yt-wrap').classList.add('mini'); setText('yt-title', 'RUTHLESS RADIO · offline'); SFX.setStation(0); SFX.setMusic(true); toast(`📻 ${why} — falling back to the in-game station. Paste a playlist in Pause → Radio playlist.`); }
+function startYT() {
+  show('yt-wrap'); $('yt-wrap').classList.remove('mini'); setText('yt-title', 'RUTHLESS RADIO · Eazy-E');
+  SFX.setMusic(false);
+  ensureYT(() => {
+    const list = ytListId();
+    if (RADIOX.yt && RADIOX.ytList === list) { try { RADIOX.yt.playVideo(); } catch (e) {} return; }
+    if (RADIOX.yt) { try { RADIOX.yt.destroy(); } catch (e) {} RADIOX.yt = null; const d = document.createElement('div'); d.id = 'yt'; $('yt-wrap').insertBefore(d, $('yt-wrap').firstChild); }
+    RADIOX.ytList = list;
+    RADIOX.yt = new YT.Player('yt', { width: 236, height: 200, playerVars: { listType: 'playlist', list, autoplay: 1, playsinline: 1, controls: 1, rel: 0, modestbranding: 1, iv_load_policy: 3 },
+      events: {
+        onReady: (e) => { RADIOX.ytReady = true; try { e.target.setShuffle(true); e.target.setLoop(true); e.target.setVolume(70); e.target.playVideo(); } catch (er) {} },
+        onError: () => { try { RADIOX.yt.nextVideo(); } catch (e) {} },
+        onStateChange: (e) => { if (e.data === 1) { try { const d = e.target.getVideoData(); if (d && d.title) setText('yt-title', '♪ ' + d.title.slice(0, 44)); } catch (er) {} } },
+      } });
+  });
+}
+function stopYT() { if (RADIOX.yt) { try { RADIOX.yt.pauseVideo(); } catch (e) {} } }
+function localPick() {
+  let inp = $('music-files'); if (!inp) { inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*'; inp.multiple = true; inp.id = 'music-files'; inp.style.display = 'none'; document.body.appendChild(inp); inp.addEventListener('change', () => { RADIOX.files = [...inp.files]; RADIOX.idx = 0; if (RADIOX.files.length) { toast(`🎵 ${RADIOX.files.length} track${RADIOX.files.length === 1 ? '' : 's'} loaded`); localPlay(); } }); }
+  inp.click();
+}
+function localPlay() {
+  if (!RADIOX.files.length) return localPick();
+  if (!RADIOX.local) { RADIOX.local = new Audio(); RADIOX.local.addEventListener('ended', () => { RADIOX.idx = (RADIOX.idx + 1) % RADIOX.files.length; localPlay(); }); }
+  const f = RADIOX.files[RADIOX.idx % RADIOX.files.length];
+  if (RADIOX.local.src) URL.revokeObjectURL(RADIOX.local.src);
+  RADIOX.local.src = URL.createObjectURL(f); RADIOX.local.volume = 0.7; RADIOX.local.play().catch(() => {});
+  show('yt-wrap'); $('yt-wrap').classList.add('mini'); setText('yt-title', '♪ ' + f.name.replace(/\.[^.]+$/, '').slice(0, 44));
+}
+function localStop() { if (RADIOX.local) RADIOX.local.pause(); }
+function applyStation(i, viaUser) {
+  RADIOX.station = i; save.station = i;
+  if (i === 0) { localStop(); if (RADIOX.ytFailed) radioFallback('YouTube unavailable'); else startYT(); }
+  else if (i === 1) { stopYT(); SFX.setMusic(false); if (viaUser || RADIOX.files.length) localPlay(); else { show('yt-wrap'); $('yt-wrap').classList.add('mini'); setText('yt-title', 'MY MUSIC · press R to pick files'); } }
+  else { stopYT(); localStop(); SFX.setMusic(false); hide('yt-wrap'); }
+}
 function radio(dir = 1) {
-  const i = ((SFX.station + dir) % STATIONS.length + STATIONS.length) % STATIONS.length; SFX.setStation(i); save.station = i;
-  const st = STATIONS[i]; toast(`📻 ${st.name} — ${pick(st.dj)}`); SFX.click();
+  if (RADIOX.station === 1 && RADIOX.files.length > 1 && dir === 1 && G.inCar) { RADIOX.idx = (RADIOX.idx + 1) % RADIOX.files.length; localPlay(); toast('⏭ next track'); SFX.click(); return; }
+  const i = ((RADIOX.station + dir) % STATIONS.length + STATIONS.length) % STATIONS.length;
+  applyStation(i, true); const st = STATIONS[i]; toast(`📻 ${st.name} — ${pick(st.dj)}`); SFX.click();
+}
+function startRadio() { if (RADIOX.started) return; RADIOX.started = true; applyStation(Math.min(2, save.station || 0), false); }
+function setRadioPlaylist() {
+  const cur = ytListId(); const v = prompt('Paste a YouTube playlist (or video) URL for Ruthless Radio:', 'https://www.youtube.com/playlist?list=' + cur); if (!v) return;
+  const m = v.match(/[?&]list=([A-Za-z0-9_-]+)/); if (!m) { toast('That link has no playlist id (needs list=...)'); return; }
+  try { localStorage.setItem('cta_yt_list', m[1]); } catch (e) {}
+  RADIOX.ytFailed = false; if (RADIOX.station === 0) startYT(); toast('📻 Playlist saved');
 }
 const RADIO = ['📻 WCLK 101.7 — Wicked Hits, all clank all day', '📻 WRST 88.1 — Rust Rock', '📻 Granite FM — Live Free or Dial', '📻 WSRV 94.5 — Smooth Servos', '📻 G-FUNK 92.0 — Rollin\' on chrome', '📻 AM 1260 — "Robots still can\'t hit a curveball"'];
 const BOUNTY_NAMES = ['Joey Gears', 'Mikey Flywheel', 'Deb the Drill', 'Paulie Pistons', 'Nana Nanometer', 'Chowdah Charlie', 'Ricky Rust', 'Tommy Two-Bolts', 'Sal the Socket', 'Dot Matrix', 'Kevin from Quincy', "Sully's Cousin Sully"];
@@ -3028,12 +3087,15 @@ bindTap('tb-homie', () => { if (G.inCar) radio(1); else recruit(); });
 bindTap('tb-shop', () => openStore());
 bindTap('btn-shop-close', () => { closeStore(); lockMouse(); });
 for (const k of ['beer', 'liquor', 'cigs', 'weed']) bindTap('vm-' + k, () => { useVice(k); toggleViceMenu(false); });
-bindTap('btn-music', () => { SFX.setMusic(!SFX.musicOn); $('btn-music').textContent = 'Music: ' + (SFX.musicOn ? 'On' : 'Off'); try { localStorage.setItem('cta_music', SFX.musicOn ? '1' : '0'); } catch (e) {} });
+bindTap('btn-music', () => { radio(1); $('btn-music').textContent = 'Radio: ' + STATIONS[RADIOX.station].name.split(' ·')[0]; });
+bindTap('btn-playlist', () => setRadioPlaylist());
+bindTap('yt-skip', () => { if (RADIOX.station === 0 && RADIOX.yt) { try { RADIOX.yt.nextVideo(); } catch (e) {} } else if (RADIOX.station === 1 && RADIOX.files.length) { RADIOX.idx = (RADIOX.idx + 1) % RADIOX.files.length; localPlay(); } });
+bindTap('yt-hide', () => { applyStation(2, true); toast('📻 Radio off (R in a car to turn it back on)'); });
 { const sb = $('tb-swap'); let swT = 0, swTimer = null; sb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); SFX.resume(); swT = performance.now(); swTimer = setTimeout(() => { swTimer = null; openWheel(); }, 320); }); for (const t of ['pointerup', 'pointercancel']) sb.addEventListener(t, (e) => { e.preventDefault(); if (swTimer) { clearTimeout(swTimer); swTimer = null; if (!G.wheel) cycleWeapon(1); } }); }
 bindTap('weapon', () => cycleWeapon(1));
 bindTap('minimap-wrap', () => openMap());
 
-try { SFX.setStation(save.station || 0); if (localStorage.getItem('cta_muted') === '1') SFX.setMuted(true); if (localStorage.getItem('cta_music') === '0') SFX.setMusic(false); } catch (e) {}
+try { SFX.setStation(0); if (localStorage.getItem('cta_muted') === '1') SFX.setMuted(true); if (localStorage.getItem('cta_music') === '0') SFX.setMusic(false); } catch (e) {}
 if (matchMedia('(pointer:coarse)').matches) { input.touchMode = true; setTouchUI(true); }
 resize();
 (async () => {
