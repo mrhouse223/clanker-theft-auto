@@ -421,7 +421,58 @@ window.Render3D = function (api) {
   const DETAIL = !mobile; // tiny parts (bolts, louvres, dashes, rings) only on desktop
   const crimeTex = canvasTex(256, 72, (g) => { g.fillStyle = '#141414'; g.fillRect(0, 0, 256, 72); g.font = 'bold 56px Rockwell, "Courier New", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f2f0ea'; g.fillText('CRIME', 128, 38); });
   const crimeMat = new THREE.MeshBasicMaterial({ map: crimeTex });
+  // Tyler: a tiny human in a suit. Same rig as the robots (torso/head/arms/legs pivots) so updateRobot animates him.
+  const KM = { skin: lam('#e8b48a'), suit: lam('#1d2233'), shirt: lam('#f4f4f6'), tie: lam('#c81922'), hair: lam('#5a3a22'), shoe: lam('#0d0d0f'), eye: lam('#141414') };
+  function makeKid(r) {
+    const g = new THREE.Group(), o = { g, shellMeshes: [], kid: true };
+    const mk = (geo, mat, parent, pos, scale, rot) => { const m = new THREE.Mesh(geo, mat); m.position.set(pos[0], pos[1], pos[2]); if (scale) m.scale.set(scale[0], scale[1], scale[2]); if (rot) m.rotation.set(rot[0], rot[1], rot[2]); m.castShadow = !mobile; parent.add(m); return m; };
+    const S = (w, h, d) => [d, h, w];
+    const box = (mat, parent, c, size, rot) => mk(GEO.box, mat, parent, P(...c), S(size[0], size[1], size[2]), rot);
+    const T = new THREE.Group(); g.add(T); o.torso = T;
+    o.shellMeshes.push(box(KM.suit, T, [0, 66, 0], [16, 12, 10.5]));                                   // trousers top
+    o.shellMeshes.push(box(KM.suit, T, [0, 84, 0], [19, 26, 12]));                                     // jacket
+    o.shellMeshes.push(box(KM.suit, T, [0, 95.5, 0], [22, 5, 12]));                                    // shoulders
+    box(KM.shirt, T, [0, 91, 6.1], [6, 11, 0.4]);                                                      // shirt V
+    box(KM.tie, T, [0, 87.5, 6.5], [2, 12, 0.4]); box(KM.tie, T, [0, 93.6, 6.6], [2.8, 2.2, 0.5]);    // tie + knot
+    for (const sx of [-1, 1]) box(KM.suit, T, [sx * 3.4, 91, 6.4], [2.2, 11, 0.5], [0, 0, sx * 0.25]); // lapels
+    for (const yy of [80, 75.5]) mk(GEO.sphere, KM.shoe, T, P(0, yy, 6.3), [0.8, 0.8, 0.4]);          // buttons
+    mk(RGEO.cylY, KM.skin, T, P(0, 100, 0), [3.2, 4, 3.2]);                                            // neck
+    const H = new THREE.Group(); H.position.set(...P(0, 101, 0)); T.add(H); o.headPivot = H;
+    mk(GEO.sphere, KM.skin, H, [0, 11, 0], [10.5, 11.5, 10.5]);                                        // big kid head
+    mk(GEO.sphere, KM.hair, H, P(0, 14.5, -1.6), [11, 9, 10.8]);                                       // hair
+    box(KM.hair, H, [0, 19, 4.5], [14, 3, 6], [0.3, 0, 0]);                                            // swoop
+    for (const sx of [-1, 1]) { mk(GEO.sphere, KM.eye, H, P(sx * 3.6, 11.5, 9.6), [1.3, 1.6, 0.8]); mk(GEO.sphere, KM.skin, H, P(sx * 10.4, 10, 0), [2, 3, 1.5]); box(KM.hair, H, [sx * 3.6, 15, 9.4], [3.6, 0.8, 0.6]); }
+    box(KM.eye, H, [0, 6, 9.9], [4.5, 0.7, 0.4]);                                                      // smile
+    o.arms = {};
+    for (const side of ['L', 'R']) {
+      const sx = side === 'L' ? 1 : -1;
+      const sh = new THREE.Group(); sh.position.set(...P(sx * 11, 95, 0)); T.add(sh);
+      o.shellMeshes.push(mk(GEO.box, KM.suit, sh, [0, -10, 0], [6.5, 21, 6]));
+      const el = new THREE.Group(); el.position.set(0, -20, 0); sh.add(el);
+      o.shellMeshes.push(mk(GEO.box, KM.suit, el, [0, -7, 0], [6, 15, 5.6]));
+      box(KM.shirt, el, [0, -14.5, 0], [5, 1.6, 5.6]);                                                 // cuff
+      const f = mk(GEO.sphere, KM.skin, el, [0, -18, 0], [3, 3.4, 3]);
+      o.arms[side] = { sh, el, fist: f };
+    }
+    o.pivL = o.arms.L.sh; o.pivR = o.arms.R.sh;
+    const gg = new THREE.Group(); gg.position.set(1.5, -20, 0); o.arms.R.el.add(gg); o.gunGroup = gg; gg.visible = false;
+    o.gun = mk(GEO.box, RM.gun, gg, [0, -8, 0], [4, 16, 4]); o.gunStripe = mk(GEO.box, RM.rail, gg, [2.2, -8, 0], [0.8, 12, 1.6]);
+    o.legs = {};
+    for (const side of ['L', 'R']) {
+      const sx = side === 'L' ? 1 : -1;
+      const hip = new THREE.Group(); hip.position.set(...P(sx * 4.6, 64, 0)); g.add(hip);
+      o.shellMeshes.push(mk(GEO.box, KM.suit, hip, [0, -15, 0], [8, 30, 7.4]));
+      const kn = new THREE.Group(); kn.position.set(0, -30, 0); hip.add(kn);
+      o.shellMeshes.push(mk(GEO.box, KM.suit, kn, [0, -14, 0], [7.4, 28, 7]));
+      box(KM.shoe, kn, [0, -31, 2.6], [7.4, 5, 13]);
+      o.legs[side] = { hip, kn };
+    }
+    o.legL = o.legs.L.hip; o.legR = o.legs.R.hip;
+    o._mats = o.shellMeshes.map((m) => m.material);
+    g.scale.setScalar(RK * r.scale); scene.add(g); return o;
+  }
   function makeRobot(r) {
+    if (r.tyler) return makeKid(r);
     const isP = r.kind === 'player', tommy = isP, g = new THREE.Group();
     const paintM = r.paint ? phong(r.paint, 50, '#ffffff') : null;
     const isGang = r.kind === 'gang' || r.kind === 'boss', gf = !!r.gf;

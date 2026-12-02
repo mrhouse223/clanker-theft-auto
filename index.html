@@ -6,7 +6,7 @@
 <title>Cockstar Games</title>
 <meta name="description" content="Cockstar Games: home of Clanker Theft Auto I, a free 3D robot crime sandbox you play in the browser.">
 <meta property="og:title" content="Cockstar Games | Clanker Theft Auto I">
-<meta property="og:description" content="Clanker Theft Auto I is live in open beta. Free, in your browser. Seven turfs across Massachusetts and New Hampshire, and a robo girlfriend who needs you to pay for everything.">
+<meta property="og:description" content="Clanker Theft Auto I is live in open beta. Free, in your browser. Tommy spent his last dollar on a tiny human named Tyler. Now the $TYLER coin has to go huge, starting in South Boston.">
 <meta property="og:image" content="assets/cover.webp">
 <link rel="icon" href="assets/cockstar-128.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -92,6 +92,17 @@
   .post time { display: block; margin-top: 12px; color: var(--dim); font-size: 12px; font-weight: 600; }
 
   /* feature band */
+  .route-intro { color: var(--dim); max-width: 760px; line-height: 1.6; margin: -8px 0 20px; }
+  .route { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .route li { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 12px; background: #121216; border: 1px solid var(--line); opacity: .62; }
+  .route li.live { opacity: 1; border-color: var(--cyan); background: linear-gradient(160deg, rgba(0,230,230,.12), #121216 60%); }
+  .route .n { font: 400 30px 'Anton', sans-serif; color: var(--dim); } .route li.live .n { color: var(--cyan); }
+  .route b { display: block; font-size: 18px; font-weight: 900; font-style: italic; text-transform: uppercase; } .route em { font-style: normal; font-size: 12px; color: var(--dim); letter-spacing: 1px; text-transform: uppercase; }
+  .route p { margin: 8px 0 0; color: var(--dim); font-size: 14px; line-height: 1.5; }
+  .route .st { margin-top: auto; align-self: flex-start; padding: 4px 9px; border-radius: 4px; font-size: 11px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; background: rgba(255,255,255,.1); color: var(--dim); }
+  .route li.live .st { background: #16c784; color: #04120c; }
+  @media (max-width: 900px) { .route { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 520px) { .route { grid-template-columns: 1fr; } }
   .band { position: relative; overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: #0f0f12; display: grid; grid-template-columns: 1.1fr .9fr; }
   .band .txt { padding: 44px; }
   .band h3 { margin: 0 0 10px; font-weight: 900; font-size: 30px; font-style: italic; text-transform: uppercase; letter-spacing: -.5px; }
@@ -144,6 +155,7 @@
     <nav class="menu">
       <a href="#games">Games</a>
       <a href="#newswire">Newswire</a>
+      <a href="#route">Route</a>
       <a href="#screens">Screens</a>
       <a href="blog.html">Blog</a>
       <a href="#studio">Studio</a>
@@ -160,7 +172,7 @@
     <div class="eyebrow"><span class="live-dot"></span>Beta live · free in your browser</div>
     <h1 class="title">CTA<span class="num">I</span></h1>
     <div class="subtitle">Clanker Theft Auto I</div>
-    <p class="release">Starring <b>Tommy</b>, built on the <b>Compton Dynamics T-01</b>: red and gold, CRIME beanie. Compton Dynamics vs <b>Boston Dynamics</b> across seven turfs in <b>Massachusetts and New Hampshire</b>, and <b>Luclanka</b>, the robo girlfriend who follows him everywhere. Take the blocks. Buy her things. Keep the radio loud.</p>
+    <p class="release">Starring <b>Tommy</b>, built on the <b>Compton Dynamics T-01</b>: red and gold, CRIME beanie, flat broke. He spends his last dollar on <b>Tyler</b>, a tiny human in a suit, so he and the homies turn Tyler into a memecoin, <b>$TYLER</b>, to pay his robo girlfriend <b>Luclanka</b>'s rent. Boston Dynamics thinks it's a joke. Make it huge.</p>
     <div class="actions">
       <a class="pill cyan" href="play.html">▶ Play now</a>
       <a class="pill ghost" href="#screens">Screens</a>
@@ -176,10 +188,27 @@
     <div class="games">
       <a class="game big" href="play.html"><img src="assets/cover.webp" alt="Clanker Theft Auto I cover art"><span class="tag live">Beta live</span><div class="cap"><h3>Clanker Theft Auto I</h3><p>Turf wars, homies, lowriders, Eazy-E on the radio, and a girlfriend with a shopping list. Massachusetts and New Hampshire, robot style.</p></div></a>
       <a class="game" href="play.html"><img src="assets/shots/mission.jpg" alt="Mission title card"><span class="tag">Free update</span><div class="cap"><h3>Luclanka's Errands</h3><p>Retail Therapy, Mani-Pedi, Open House, the Baby Shower, Bottomless Brunch, The Ex.</p></div></a>
-      <div class="game soon"><div><span class="tag soon">In development</span><h3 style="margin-top:34px">CTA: South Boston</h3><p>The real neighborhood, block by block, from Broadway to Castle Island. Built from open map data.</p></div></div>
-      <a class="game" href="play.html"><img src="assets/shots/court.jpg" alt="Basketball court by the water"><span class="tag live">Beta live</span><div class="cap"><h3>Seven Turfs</h3><p>Southie, Cambridge, Salem, Worcester, Manchester, Portsmouth, Mount Washington.</p></div></a>
+      <a class="game soon" href="#route"><div><span class="tag soon">Story</span><h3 style="margin-top:34px">Tyler &amp; the $TYLER Coin</h3><p>Rent, a memecoin, a kid in a suit, and a feud with Boston Dynamics. Chapter 1: South Boston.</p></div></a>
+      <a class="game" href="play.html"><img src="assets/shots/court.jpg" alt="Basketball court by the water"><span class="tag live">Beta live</span><div class="cap"><h3>The $TYLER Route</h3><p>South Boston is live. Back Bay, Seaport, Somersworth, Portsmouth, Wolfeboro and Miami are coming.</p></div></a>
       <a class="game" href="play.html"><img src="assets/shots/wheel.jpg" alt="Weapon wheel"><span class="tag live">Beta live</span><div class="cap"><h3>Street Arsenal</h3><p>Fists to rail rifles, grenades to rockets. Slow-mo wheel.</p></div></a>
     </div>
+  </div>
+</section>
+
+<section id="route">
+  <div class="wrap">
+    <div class="sec-head"><h2>The $TYLER Route</h2><a href="play.html">Play chapter 1 →</a></div>
+    <p class="route-intro">Tommy, Tyler, Luclanka and the homies take the coin from Southie to the top, with Boston Dynamics on their tail the whole way. South Boston is playable now. The rest of the route is coming.</p>
+    <ol class="route">
+      <li class="live"><span class="n">01</span><div><b>South Boston</b><em>Massachusetts</em><p>Tommy buys Tyler with his last dollar, pays Luclanka's rent with a memecoin, and starts the feud with Boston Dynamics.</p></div><span class="st">Playable</span></li>
+      <li><span class="n">02</span><div><b>Back Bay</b><em>Massachusetts</em><p>Old money, brunch, and the whales who could make $TYLER huge.</p></div><span class="st">Coming soon</span></li>
+      <li><span class="n">03</span><div><b>Seaport</b><em>Massachusetts</em><p>Glass towers and venture bots who have never seen a coin this dumb.</p></div><span class="st">Coming soon</span></li>
+      <li><span class="n">04</span><div><b>Somersworth</b><em>New Hampshire</em><p>The crew heads north. Quiet mill town, loud memecoin.</p></div><span class="st">Coming soon</span></li>
+      <li><span class="n">05</span><div><b>Portsmouth</b><em>New Hampshire</em><p>Tugboats, brick sidewalks and a harbor full of new holders.</p></div><span class="st">Coming soon</span></li>
+      <li><span class="n">06</span><div><b>Wolfeboro</b><em>New Hampshire</em><p>Lake houses, boat parades and the oldest summer money in America.</p></div><span class="st">Coming soon</span></li>
+      <li><span class="n">07</span><div><b>Miami</b><em>For the winter</em><p>The crew winters in Miami. Tyler gets a tiny linen suit.</p></div><span class="st">Coming soon</span></li>
+      <li><span class="n">08</span><div><b>Tommy's HQ</b><em>New Hampshire</em><p>Back to New Hampshire, rich. Tommy builds his headquarters with humans on the payroll.</p></div><span class="st">Coming soon</span></li>
+    </ol>
   </div>
 </section>
 

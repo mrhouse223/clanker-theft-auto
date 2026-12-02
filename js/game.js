@@ -670,6 +670,7 @@ function melee(r, wp, isPlayer) {
 }
 function damageRobot(t, dmg, src, kx = 0, ky = 0) {
   if (t.dead || dmg <= 0) return;
+  if (t.tyler) { t.flash = 0.1; if (t.sayT <= 0) say(t, pick(TY_LINES.hurt), 2); return; }   // Tyler is the mascot: untouchable
   if (src && src.kind === 'player' && t.kind !== 'player') G.hitMarkT = 0.12;
   if (t.kind === 'player') {
     if (G.attract) return;
@@ -950,7 +951,7 @@ function update(dt) {
   if (!G.attract && P && !P.dead) updatePlayer(dt);
   for (const r of G.robots) {
     if (r.dead || r.kind === 'player' || r.riding) continue;
-    if (r.gf) aiGF(r, dt); else if (r.kind === 'civ') aiCiv(r, dt); else aiGang(r, dt);
+    if (r.gf) aiGF(r, dt); else if (r.tyler) aiTyler(r, dt); else if (r.kind === 'civ') aiCiv(r, dt); else aiGang(r, dt);
   }
   moveRobots(dt);
   updateCars(dt);
@@ -1410,7 +1411,7 @@ function spawner(dt) {
   const z = G.zone, c = center(), w = G.world;
   let home = 0, rivals = 0, civs = 0, traffic = 0, cdN = 0;
   for (const r of G.robots) {
-    if (r.dead || r.kind === 'player') continue;
+    if (r.dead || r.kind === 'player' || r.tyler) continue;
     const d = dist(r.x, r.y, c.x, c.y);
     if (r.team === 'police') { if (!heatStars() && d > 700 && offscreen(r.x, r.y)) r.dead = true; continue; }
     if (r.bounty) continue;
@@ -1785,6 +1786,7 @@ function drawRobot(r) {
   const team = r.paint || null;
   const C = isP
     ? { shell: '#c81922', panel: '#c81922', accent: '#c81922', shoulder: '#c49a3c', disc: '#c81922', fist: '#111110', foot: '#c81922', toe: '#111110', head: '#141414', outline: '#1a0a0a' }
+    : r.tyler ? { shell: '#1d2233', panel: '#f4f4f6', accent: '#c81922', shoulder: '#1d2233', disc: '#1d2233', fist: '#e8b48a', foot: '#111111', toe: '#111111', head: '#e8b48a', outline: '#000000' }
     : r.gf ? { shell: '#ff5fb8', panel: '#ffffff', accent: '#ffffff', shoulder: '#ffffff', disc: '#ffffff', fist: '#15171b', foot: '#ffffff', toe: '#ff5fb8', head: '#ff5fb8', outline: '#5a1f3f' }
     : { shell: r.kind === 'civ' && team ? team : '#e6e8ec', panel: r.cop ? '#1f4fa8' : '#2b3454', accent: (r.kind === 'gang' || r.kind === 'boss') && team ? team : '#c8202a', shoulder: r.kind === 'boss' ? '#c49a3c' : r.kind === 'civ' && team ? team : '#e6e8ec', disc: r.cop ? '#1f4fa8' : (r.kind === 'gang' || r.kind === 'boss') && team ? team : '#2b3454', fist: '#15171b', foot: r.kind === 'civ' && team ? team : '#e6e8ec', toe: '#2b3454', head: r.kind === 'civ' && team ? team : '#e6e8ec', outline: '#1f2740' };
   if (r.flash > 0) { C.shell = C.head = C.shoulder = '#ffffff'; }
@@ -1965,6 +1967,7 @@ function drawOverlay() {
   if (G.attract) return;
   const P = G.player;
   if (R3) draw3DExtras(P);
+  if (G.tyler && !G.tyler.dead && !G.tyler.riding && !(G.tyler.sayT > 0)) { const s = headPos(G.tyler, 8); if (s.vis) { ctx.font = '14px "Permanent Marker", cursive'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('Tyler', s.x, s.y); ctx.fillStyle = '#ffd25a'; ctx.fillText('Tyler', s.x, s.y); } }
   if (G.gf && !G.gf.dead && !G.gf.riding) { const s = headPos(G.gf, 14); if (s.vis) { ctx.font = '15px "Permanent Marker", cursive'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('♥ Luclanka', s.x, s.y); ctx.fillStyle = '#ff5fb8'; ctx.fillText('♥ Luclanka', s.x, s.y); } }
   // boss label
   if (G.boss && !G.boss.dead) { const s = headPos(G.boss, 14); ctx.font = '18px "Pirata One", serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(G.boss.name, s.x, s.y); ctx.fillStyle = '#ffd700'; ctx.fillText(G.boss.name, s.x, s.y); }
@@ -2081,6 +2084,7 @@ function updateHUD() {
   setStyle('ar-fill', 'width', clamp(G.armor, 0, 100) + '%');
   setStyle('ar-bar', 'opacity', G.armor > 0 ? '1' : '0.35');
   setText('cash', fmtCash(G.cash));
+  { const c = save.coin; setText('coin', c ? `${COIN} ${fmtBig(c.mcap)} · ${c.holders.toLocaleString('en-US')} holders` : ''); }
   const st = heatStars(); setText('heat', '★'.repeat(st) + '☆'.repeat(5 - st));
   setStyle('heat', 'color', st ? (Math.floor(G.time * 4) % 2 ? '#ffd25a' : '#ff5050') : 'rgba(255,255,255,.35)');
   const wp = WEAP[G.weapon]; setText('weapon-name', G.inCar ? 'DRIVING' : wp.name.toUpperCase());
@@ -2138,22 +2142,24 @@ function openMap() {
 }
 function buildMapScreen() {
   const list = $('zone-list'); list.innerHTML = '';
-  for (const state of ['MA', 'NH']) {
-    const h = document.createElement('div'); h.className = 'state-head'; h.textContent = state === 'MA' ? 'Massachusetts' : 'New Hampshire'; list.appendChild(h);
-    ZONES.forEach((z, i) => {
-      if (z.state !== state) return;
-      const locked = i + 1 > save.unlocked, lib = !!save.liberated[z.id];
-      const b = document.createElement('button'); b.className = 'zone-card' + (locked ? ' locked' : '') + (lib ? ' lib' : '') + (G.running && !G.attract && G.zi === i ? ' current' : '');
-      b.style.setProperty('--gc', z.gang.color);
-      b.innerHTML = `<div class="zc-num">${String(i + 1).padStart(2, '0')}</div><div class="zc-body"><div class="zc-name">${z.name} <span>${z.short}</span></div>
-        <div class="zc-gang"><i></i>${z.gang.name}${locked ? '' : ` <em>· ${(save.bolts[z.id] || []).length}/8 golden bolts${z.gen !== 'mountain' ? ` · ${(save.turf[z.id] || []).filter(Boolean).length} blocks owned` : ''}</em>`}</div><div class="zc-blurb">${locked ? 'Liberate the previous turf to unlock.' : z.blurb}</div></div>
-        <div class="zc-status">${locked ? '🔒' : lib ? 'LIBERATED' : 'CONTESTED'}</div>`;
-      if (!locked) b.onclick = () => { SFX.init(); SFX.resume(); hide('screen-map'); startZone(i); lockMouse(); };
-      list.appendChild(b);
-    });
-  }
+  const h = document.createElement('div'); h.className = 'state-head'; h.textContent = 'The $TYLER route'; list.appendChild(h);
+  CAMPAIGN.forEach((c, n) => {
+    const i = c.zone ? ZONES.findIndex((z) => z.id === c.zone) : -1, z = i >= 0 ? ZONES[i] : null;
+    const playable = !!z, lib = z && !!save.liberated[z.id];
+    const b = document.createElement('button'); b.className = 'zone-card' + (playable ? '' : ' locked soon') + (lib ? ' lib' : '') + (z && G.running && !G.attract && G.zi === i ? ' current' : '');
+    b.style.setProperty('--gc', playable ? '#c81922' : '#777');
+    const st = z ? sbStory() : null;
+    const extra = z ? ` <em>· ${(save.bolts[z.id] || []).length}/8 golden bolts · ${(save.turf[z.id] || []).filter(Boolean).length} blocks owned${save.coin ? ` · ${COIN} ${fmtBig(save.coin.mcap)}` : ''}</em>` : '';
+    b.innerHTML = `<div class="zc-num">${String(n + 1).padStart(2, '0')}</div><div class="zc-body"><div class="zc-name"></div><div class="zc-gang"><i></i><span></span>${extra}</div><div class="zc-blurb"></div></div><div class="zc-status"></div>`;
+    b.querySelector('.zc-name').append(c.name + ' ', Object.assign(document.createElement('span'), { textContent: c.short + ' · ' + c.where }));
+    b.querySelector('.zc-gang span').textContent = playable ? 'Compton Dynamics vs Boston Dynamics' : 'Chapter ' + (n + 1);
+    b.querySelector('.zc-blurb').textContent = c.blurb;
+    b.querySelector('.zc-status').textContent = !playable ? 'COMING SOON' : st && st.done ? 'STORY DONE' : lib ? 'LIBERATED' : 'PLAY';
+    if (playable) b.onclick = () => { SFX.init(); SFX.resume(); hide('screen-map'); startZone(i); lockMouse(); };
+    list.appendChild(b);
+  });
   $('map-cash').textContent = fmtCash(G.running && !G.attract ? G.cash : save.cash);
-  $('map-progress').textContent = Object.keys(save.liberated).length + ' / ' + ZONES.length + ' turfs liberated';
+  $('map-progress').textContent = 'Chapter 1 of ' + CAMPAIGN.length + ' playable · South Boston';
 }
 
 // ---------------------------------------------------------------- lifecycle
@@ -2190,7 +2196,7 @@ function setupZone(idx, attract) {
       }
     }
   }
-  G.respect = save.respect || 0; initTurf(); if (!attract && G.world.city && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; if (!attract) spawnGF();
+  G.respect = save.respect || 0; initTurf(); if (!attract && G.world.city && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; if (!attract) { spawnGF(); if (G.zone.id === 'southie') southieOpening(); }
   if (!attract && G.world.city) { const dep = blockAt(d.x, d.y), owned = []; G.turf.forEach((t, b) => { if (t === 'cd' && b !== dep) owned.push(b); }); for (let i = 0; i < Math.min(4, owned.length); i++) { const p = freePointInBlock(pick(owned)); if (p) spawnCD(p.x, p.y); } }
   if (!attract) placeBolts();
   for (const st of G.world.stores) if (st.stages) st.dancers = st.stages.map(([x, y], i) => { const d = new Robot(x, y, 'civ', { kind: 'civ', paint: ['#ff4fd8', '#b35cff', '#e8b923'][i % 3] }); d.ph = i * 2.1; return d; });
@@ -2323,7 +2329,7 @@ function placeHere() {
   const P = G.player; if (!P || P.dead || G.attract || G.inCar) return null;
   if (depotHere()) return { kind: 'depot' };
   for (const s of G.world.stores) if (inRect(P.x, P.y, s.rect)) return s;
-  if (missionAvailable() && dist(P.x, P.y, G.gf.x, G.gf.y) < 95) return { kind: 'mission' };
+  if (missionAvailable() && (dist(P.x, P.y, G.gf.x, G.gf.y) < 95 || (G.tyler && !G.tyler.dead && dist(P.x, P.y, G.tyler.x, G.tyler.y) < 95))) return { kind: 'mission' };
   return null;
 }
 function placeName(pl) { return pl.kind === 'depot' ? 'Repair Depot' : pl.kind === 'mission' ? 'Luclanka' : STORES[pl.kind].name; }
@@ -2610,7 +2616,7 @@ function storeItems(kind) {
     it.push({ sec: 'Edibles', name: '🍬 Battery-acid gummies', desc: 'Eat now: +40 HP and 60s of chill', price: 60, ok: true, buy: () => { P.hp = Math.min(P.maxHp, P.hp + 40); G.buffs.chill = Math.max(G.buffs.chill || 0, 60); } });
   } else if (kind === 'mission') {
     const ty = nextMissionType();
-    it.push({ sec: 'She wants', name: MISSION_ICON[ty] + ' ' + MISSION_INFO[ty][0], desc: MISSION_INFO[ty][1], price: 0, ok: true, buy: () => { setTimeout(() => { closeStore(); startMission(ty); }, 0); } });
+    it.push({ sec: STORY[ty] ? `${COIN} story · South Boston ${SB_CHAIN.indexOf(ty) + 2}/${SB_CHAIN.length + 1}` : ty === 'rent' ? `${COIN} story · South Boston 1/${SB_CHAIN.length + 1}` : 'She wants', name: MISSION_ICON[ty] + ' ' + MISSION_INFO[ty][0], desc: MISSION_INFO[ty][1], price: 0, ok: true, buy: () => { setTimeout(() => { closeStore(); startMission(ty); }, 0); } });
     it.push({ sec: 'Receipts', name: `Errands done: ${save.missionsDone || 0} · ${fmtCash(save.simpSpent || 0)} spent on her`, desc: `LUV ${G.respect} · ${RESPECT_TIERS[respectTier()][1]} · crew size ${homieCap()}`, price: 0, ok: false, buy: () => {} });
   } else if (kind === 'club') {
     it.push({ sec: 'Club Chrome', name: '💸 Make it rain', desc: 'Hype for 60s: +50% scrap from every kill', price: 100, ok: true, buy: () => makeItRain(60) });
@@ -2833,7 +2839,7 @@ function recruit() {
   const P = G.player; if (!P || P.dead || G.attract || G.inCar) return;
   let best = null, bd = 110; for (const r of G.robots) { if (r.dead || !r.cd || r.gf) continue; const d = dist(P.x, P.y, r.x, r.y); if (d < bd) { bd = d; best = r; } }
   if (!best) { if (G.homies.some((h) => !h.rentCrew)) { for (const h of G.homies) if (!h.rentCrew) { h.follow = false; say(h, 'Aight, catch you later'); } G.homies = G.homies.filter((h) => h.rentCrew); toast('Crew dismissed'); } else toast('No Compton Dynamics crew nearby. They hang on turf you own.'); return; }
-  if (best.rentCrew) { say(best, 'Nah fam, we got a coin to launch'); return; }
+  if (best.rentCrew) { say(best, 'Nah fam, we got $TYLER to launch'); return; }
   if (best.follow) { best.follow = false; G.homies = G.homies.filter((h) => h !== best); say(best, 'Aight, later Tommy'); return; }
   if (G.homies.length >= homieCap()) { toast(`Crew is full (${homieCap()}). Earn respect to roll deeper.`); say(best, 'No room, fam'); return; }
   best.follow = true; G.homies.push(best); if (best.weapon === 'fists') best.weapon = 'pistol'; say(best, pick(["Let's ride, Tommy", 'I got your back', 'Say less', "CD, let's go"])); SFX.pickup();
@@ -2942,7 +2948,7 @@ const MISSION_TYPES = ['shop', 'nails', 'openhouse', 'shower', 'brunch', 'ex'];
 const RENT = 1000, RENT_TITLE = "PAY LUCLANKA'S RENT - $1000";
 const MISSION_ICON = { rent: '🏚️', shop: '🛍️', nails: '💅', openhouse: '🏠', shower: '🍼', brunch: '🥂', ex: '📱' };
 const MISSION_INFO = {
-  rent: [RENT_TITLE, "Luclanka's Clankmo is at -$412 CTA dollars, so the rent goes by Clankmo to her roommate Madaclank. You're broke. Launch a memecoin with your homies, cash out, and send it."],
+  rent: [RENT_TITLE, "You spent your last dollar on Tyler. Luclanka's Clankmo is at -$412 CTA dollars, so the $1000 goes by Clankmo to her roommate Madaclank. Hustle it up: launch a memecoin with your homies, starring Tyler."],
   shop: ['Retail Therapy', 'Luclanka needs "a few things". Three stores, her picks, your card. Keep her with you and get out of the car to pay.'],
   nails: ['Mani-Pedi', 'Take her to the nail salon, hold her purse for 25 seconds, and handle anyone who bothers her.'],
   openhouse: ['Open House', 'She found a listing. Take her to the open house, tour every room, then put down a deposit you cannot afford.'],
@@ -2954,10 +2960,235 @@ const EX_NAMES = ['Chadwick-9', 'Brayden Bolt', 'Kyle Kinetic', 'Tyler Torque', 
 const EX_LINES = ['She deserves better', 'Nice beanie, loser', 'She still has my hoodie', 'Tell her I said hi', 'I have a BOAT', 'She texted ME first'];
 const SHOP_NAMES = ['SERVO SECRET', 'CHROME & CO', 'LASH LAB', 'BOLT & BANGLE', 'FOREVER 21V', 'LULU-LEMON', 'SEPHORA-BOT', 'ZARA-TRON'];
 const ROOM_NAMES = ['KITCHEN', 'PRIMARY SUITE', 'NURSERY'];
+// ---------------------------------------------------------------- South Boston story: Tyler, the $TYLER coin, Boston Dynamics
+// Only South Boston is playable in the campaign right now. Later chapters are listed in CAMPAIGN (zone map) and docs/CAMPAIGN.md.
+const SB = 'southie', COIN = '$TYLER';
+const isSouthie = () => !!G.zone && G.zone.id === SB;
+const fmtBig = (n) => n >= 1e9 ? '$' + (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? '$' + (n / 1e3).toFixed(1) + 'K' : fmtCash(n);
+function sbStory() { if (!save.sb || save.sb.v !== 2) save.sb = { v: 2, intro: false, step: 0, done: false }; return save.sb; }
+function pumpCoin(mult, holdersAdd, why) {
+  const c = save.coin || (save.coin = { mcap: 4200, holders: 12 });
+  c.mcap = Math.round(c.mcap * mult); c.holders += Math.round(holdersAdd);
+  if (G.player) floatText(G.player.x, G.player.y - 60, `📈 ${COIN} ${fmtBig(c.mcap)}`, '#7CFC8A');
+  if (why) toast(`${why} · ${COIN} ${fmtBig(c.mcap)} · ${c.holders.toLocaleString('en-US')} holders`);
+  SFX.cash();
+}
+// --- title-card queue (the opening and the finale are several cards in a row)
+function cineSeq(cards) { G.cineQ = (G.cineQ || []).concat(cards); if (!G.cine) nextCine(); }
+function nextCine() { const c = G.cineQ && G.cineQ.shift(); if (!c) return; G.cine = { t: c.dur || 4.5, dur: c.dur || 4.5, title: c.title, sub: c.sub }; if (c.fn) c.fn(); }
+// --- the opening: Tommy is broke, spends his last dollar on Tyler, Luclanka finds out, Boston Dynamics laughs
+function southieOpening() {
+  const st = sbStory();
+  if (st.intro) { spawnTyler(); return; }
+  st.intro = true; save.rentPaid = false; save.metGF = true; G.cine = null; G.cineQ = [];
+  const P = G.player;
+  cineSeq([
+    { title: 'SOUTH BOSTON', sub: 'Tommy is broke. Couch-cushion, check-the-car-seats, borrow-from-a-Roomba broke.', dur: 4.5, fn: () => say(P, 'I got one dollar left. One.', 3.5) },
+    { title: 'HIS LAST DOLLAR', sub: 'A normal clanker buys groceries. Tommy buys a tiny human named Tyler. A kid. In a suit. Final sale, no receipt.', dur: 6,
+      fn: () => { const spent = G.cash; G.cash = 0; save.cash = 0; floatText(P.x, P.y - 50, '-' + fmtCash(spent) + ' (ALL OF IT)', '#ff5050'); SFX.cash(); spawnTyler(); say(P, 'Worth it.', 3); } },
+    { title: 'MEET TYLER', sub: 'Little suit. Little tie. Big CEO energy. The homies take one look at him and say the same thing: that face is a coin.', dur: 5.5, fn: () => { if (G.tyler) say(G.tyler, 'Hello. I am Tyler. I would like a corner office.', 4.5); } },
+    { title: 'LUCLANKA FOUND OUT', sub: "Your robo girlfriend. She goes everywhere you go. Rent is $1000, it's due, and you have $0 and a small man in a tie.", dur: 6, fn: () => { if (G.gf) say(G.gf, 'You bought a WHAT?', 4); } },
+    { title: 'BOSTON DYNAMICS IS LAUGHING', sub: 'The white bots run every block in Southie. They think the red clanker with the kid is a joke. Make them eat it.', dur: 5.5, fn: () => say(P, 'Anything for you, Luclanka. Rent is handled. Somehow.', 4) },
+  ]);
+  writeSave();
+}
+// --- Tyler: tiny human, kid in a suit, mascot of the coin. Follows Tommy on the right, rides along, can't be hurt.
+const TY_LINES = {
+  idle: ['I am the face of the coin.', 'Buy the dip, Tommy.', 'Where is my business juice box.', 'Is Luclanka my mom now?', 'I would like a corner office.', 'Do robots have recess?', 'Tommy. My tie is crooked.', 'We are so back.', 'Wen lambo', 'I have a meeting at 3. It is a nap.', 'Boston Dynamics is mid.', 'Number go up.'],
+  car: ['Booster seat, please.', 'Faster. FASTER.', 'Are we there yet?', 'Luclanka has shotgun. I have the window.'],
+  hurt: ['HEY. Watch the suit!', 'That was rude.', 'I am telling the holders.', 'This suit is dry clean only!'],
+  mission: ['Make me famous, Tommy.', 'Get my good side.', 'Number go up!', 'I was born for this. Last week.'],
+};
+function spawnTyler() {
+  if (G.tyler && !G.tyler.dead) return G.tyler; const P = G.player; if (!P) return null;
+  const r = new Robot(P.x + 42, P.y + 34, 'cd', { kind: 'civ', hp: 100, speed: 200, scale: 0.68, name: 'Tyler' });
+  r.tyler = true; r.chatT = 10; r.goal = null; r.angle = P.angle; G.robots.push(r); G.tyler = r; return r;
+}
+function aiTyler(r, dt) {
+  const P = G.player; if (!P) return; let dvx = 0, dvy = 0; const sp = r.speed;
+  if (r.goal) {
+    const d = dist(r.x, r.y, r.goal.x, r.goal.y);
+    if (d > 14) { const s = Math.min(sp, d * 4); dvx = ((r.goal.x - r.x) / d) * s; dvy = ((r.goal.y - r.y) / d) * s; r.angle += clamp(angDiff(r.angle, Math.atan2(dvy, dvx)), -7 * dt, 7 * dt); }
+    else if (r.goal.face !== undefined) r.angle += clamp(angDiff(r.angle, r.goal.face), -3 * dt, 3 * dt);
+  } else {
+    const danger = !!G.war || !!G.attack || G.robots.some((o) => !o.dead && o.target === P && dist(o.x, o.y, P.x, P.y) < 450);
+    const slot = danger ? Math.PI * 1.1 : -Math.PI * 0.7, dd0 = danger ? 50 : 56;
+    const tx = P.x + Math.cos(P.angle + slot) * dd0, ty = P.y + Math.sin(P.angle + slot) * dd0, dd = dist(r.x, r.y, tx, ty);
+    if (dd > 26) { const s = dd > 300 ? sp * 1.4 : dd > 110 ? sp : sp * 0.7; dvx = ((tx - r.x) / dd) * s; dvy = ((ty - r.y) / dd) * s; r.angle += clamp(angDiff(r.angle, Math.atan2(dvy, dvx)), -7 * dt, 7 * dt); }
+    else r.angle += clamp(angDiff(r.angle, P.angle), -3 * dt, 3 * dt);
+    if (dist(r.x, r.y, P.x, P.y) > 1100 && offscreen(r.x, r.y)) { r.x = P.x - Math.cos(P.angle) * 50; r.y = P.y - Math.sin(P.angle) * 50; collideWorld(r, r.rad); }
+  }
+  steerAround(r, dt, dvx, dvy, sp);
+  r.chatT -= dt;
+  if (r.chatT <= 0) { r.chatT = rand(18, 32); if (r.sayT <= 0 && !offscreen(r.x, r.y)) say(r, pick(G.mission && !G.mission.done ? TY_LINES.mission : TY_LINES.idle), 2.8); }
+}
+function updateTyler(dt) {
+  const r = G.tyler; if (!r || r.dead) return; const P = G.player, car = G.inCar;
+  if (car && !car.dead && !r.goal && !P.dead) {
+    if (!r.riding) { r.riding = true; say(r, pick(TY_LINES.car), 2); }
+    r.x = car.x; r.y = car.y; r.vx = r.vy = 0; r.flash -= dt; r.sayT -= dt;
+  } else if (r.riding) {
+    r.riding = false; const a = (car || P).angle - Math.PI / 2;
+    r.x = P.x + Math.cos(a) * 36; r.y = P.y + Math.sin(a) * 36; collideWorld(r, r.rad);
+  }
+}
+function withTyler() { const t = G.tyler, P = G.player; return !!t && !t.dead && (t.riding || dist(t.x, t.y, P.x, P.y) < 140); }
+function bdCrew(p, n, lines, alert = 10) { const out = spawnGangGroup(G.zone.id, p, n); for (const r of out) { r.alert = alert; r.target = G.player; r.lines = lines; } if (out[0]) say(out[0], pick(lines), 3); return out; }
+// --- the South Boston story chain (after the rent): get $TYLER noticed, make it huge
+const SB_CHAIN = ['sb_famous', 'sb_fud', 'sb_parade', 'sb_castle'];
+const BD_LINES = {
+  photobomb: ['Delete that.', 'Boston Dynamics does NOT do content.', 'A coin with a CHILD on it? Embarrassing.', 'Get his bad side.'],
+  fud: ['$TYLER IS A RUG', 'We did our research. It is a baby.', 'Nobody touches our posters.', 'FUD is free speech, clanker.'],
+  party: ['This party is cancelled.', 'Boston Dynamics owns Castle Island.', 'Rug the baby!', 'Your coin is a crime.'],
+};
+const STORY = {
+  sb_famous: {
+    info: ['Make Tyler Famous', "$TYLER needs eyeballs. Take Tyler to three Southie landmarks and get the photos. Stand still with him at each spot. Boston Dynamics won't like it."],
+    start(m) {
+      const spots = G.world.labels.filter((l) => !/HQ$/.test(l.text)).sort((a, b) => dist(a.x, a.y, G.player.x, G.player.y) - dist(b.x, b.y, G.player.x, G.player.y));
+      m.spots = spots.slice(0, 3).map((l) => ({ x: l.x, y: l.y, name: l.text, color: '#5fe0ff', done: false }));
+      if (m.spots.length < 2) return false;
+      m.poseT = 0; m.reward = 500; m.resp = 60; m.timeLeft = 420; return true;
+    },
+    update(m, dt) {
+      const P = G.player, s = m.spots.find((v) => !v.done); if (!s) return 'pass';
+      if (dist(P.x, P.y, s.x, s.y) < 120 && !G.inCar) {
+        if (!withTyler()) return nagGF(m, dt, 'Bring Tyler. He IS the content.');
+        if (Math.hypot(P.vx, P.vy) < 25) {
+          m.poseT += dt;
+          if (m.poseT >= 3) {
+            s.done = true; m.poseT = 0; sparks(P.x, P.y, 12, '#ffffff', 220); floatText(P.x, P.y - 70, '📸', '#ffffff');
+            pumpCoin(1.6, rand(30, 60), `Tyler at ${s.name} is going viral`); say(G.tyler, pick(['Got my good side.', 'Post it. Now.', 'Tag me.']), 2.6);
+            const n = m.spots.filter((v) => v.done).length;
+            if (n === 1) { const p = findSpawn(220, 480, false, 20) || { x: s.x + 260, y: s.y }; bdCrew(p, 3, BD_LINES.photobomb); announce('BOSTON DYNAMICS PHOTOBOMB', '#eef1f5'); }
+            if (n === 2) say(P, 'Luclanka, you are in every photo. Obviously.', 3);
+          }
+        } else m.poseT = Math.max(0, m.poseT - dt);
+      }
+    },
+    objective(m) { const s = m.spots.find((v) => !v.done), i = m.spots.filter((v) => v.done).length + 1; return s ? `MAKE TYLER FAMOUS · photo ${i}/${m.spots.length}: ${s.name} · stand still with Tyler` : 'MAKE TYLER FAMOUS'; },
+    target(m) { const s = m.spots.find((v) => !v.done); return s && { x: s.x, y: s.y, color: s.color }; },
+    markers(m, venue) { m.spots.forEach((v, i) => venue('photo' + i, v, 60)); },
+  },
+  sb_fud: {
+    info: ['FUD on Broadway', 'Boston Dynamics put up $TYLER IS A RUG posters all over Southie. Paste $TYLER over every one. They left guards.'],
+    start(m) {
+      m.posters = []; for (let i = 0; i < 4; i++) { const v = pickVenue(320 + i * 120, 1500, 'FUD POSTER', '#ff4d4d'); if (v && !m.posters.some((p) => dist(p.x, p.y, v.x, v.y) < 250)) m.posters.push(v); }
+      if (m.posters.length < 3) return false;
+      for (const v of m.posters.slice(1)) { const g = spawnGangGroup(G.zone.id, { x: v.x + 40, y: v.y + 20 }, 2); for (const r of g) { r.homeX = v.x; r.homeY = v.y; r.lines = BD_LINES.fud; r.hit = true; } }
+      m.tagT = 0; m.reward = 600; m.resp = 70; m.timeLeft = 420; return true;
+    },
+    update(m, dt) {
+      const P = G.player, s = m.posters.find((v) => !v.done); if (!s) return 'pass';
+      if (!G.inCar && dist(P.x, P.y, s.x, s.y) < 40) {
+        m.tagT += dt; P.punch = 0.1;
+        if (Math.random() < dt * 24) addP({ t: 'smoke', x: s.x + rand(-12, 12), y: s.y + rand(-12, 12), h: 18, vx: rand(-8, 8), vy: rand(-8, 8), life: 0.5, max: 0.5, size: 4, color: 'rgba(200,25,34,' });
+        if (m.tagT > 1.8) {
+          s.done = true; m.tagT = 0; G.world.tags.push({ x: s.x, y: s.y, text: pick(['$TYLER 🚀', 'TYLER 2 THE MOON', '$TYLER > BD', 'HODL TYLER']), rot: rand(-0.3, 0.3), color: '#c81922', size: 26 });
+          if (R3 && R3.refreshGround) R3.refreshGround(); SFX.puff();
+          const left = m.posters.filter((v) => !v.done).length; pumpCoin(1.35, rand(20, 40), left ? `FUD covered. ${left} to go` : 'All FUD covered');
+          if (!left) say(G.player, 'Nobody FUDs my little guy.', 3);
+        }
+      } else m.tagT = Math.max(0, m.tagT - dt);
+    },
+    objective(m) { const left = m.posters.filter((v) => !v.done).length; return `FUD ON BROADWAY · paste ${COIN} over ${left} Boston Dynamics poster${left === 1 ? '' : 's'} · hold still`; },
+    target(m) { const s = m.posters.find((v) => !v.done); return s && { x: s.x, y: s.y, color: s.color }; },
+    markers(m, venue) { m.posters.forEach((v, i) => venue('fud' + i, v, 30)); },
+  },
+  sb_parade: {
+    info: ['The $TYLER Parade', 'Gold lowrider, Tyler in the back, Luclanka riding shotgun. Hit five hype stops on time. Hop (H) at a stop for extra hype. Boston Dynamics will try to crash the float.'],
+    start(m) {
+      const P = G.player; let p = null;
+      for (let k = 0; k < 40 && !p; k++) { const q = randomRoadPoint(false); if (dist(q.x, q.y, P.x, P.y) > 120 && dist(q.x, q.y, P.x, P.y) < 420 && freeAt(q.x, q.y, 30)) p = q; }
+      if (!p) return false;
+      const car = new Car(p.x, p.y, Math.atan2(G.world.nodes[p.e.b].y - G.world.nodes[p.e.a].y, G.world.nodes[p.e.b].x - G.world.nodes[p.e.a].x), { t: CAR_TYPES.find((t) => t.type === 'lowrider'), color: '#d4a017' }); car.parked = true; G.cars.push(car); m.car = car;
+      m.stops = []; let from = p;
+      for (let i = 0; i < 5; i++) { let v = null; for (let k = 0; k < 60 && !v; k++) { const q = randomRoadPoint(false), d = dist(q.x, q.y, from.x, from.y); if (d > 380 && d < 900 && !G.world.inWater(q.x, q.y)) v = q; } if (!v) break; m.stops.push({ x: v.x, y: v.y, name: 'HYPE STOP ' + (i + 1), color: '#ffd25a', done: false }); from = v; }
+      if (m.stops.length < 3) return false;
+      m.phase = 'board'; m.reward = 700; m.resp = 80; m.timeLeft = 9999; m.chased = false; return true;
+    },
+    update(m, dt) {
+      const P = G.player, c = m.car;
+      if (c.dead) return 'fail:The parade float got wrecked.';
+      if (m.phase === 'board') { if (G.inCar === c) { m.phase = 'drive'; m.timeLeft = 30 + m.stops.length * 22; say(G.tyler, 'Wave at my public, Tommy.', 3); announce('PARADE IS LIVE', '#ffd25a'); } return; }
+      const s = m.stops.find((v) => !v.done); if (!s) return 'pass';
+      if (G.inCar === c && dist(c.x, c.y, s.x, s.y) < 80) {
+        if (!withTyler()) return nagGF(m, dt, 'Tyler has to be on the float.');
+        s.done = true; const hop = !!c.hop; m.timeLeft += 6;
+        pumpCoin(hop ? 1.4 : 1.25, hop ? rand(80, 120) : rand(40, 70), hop ? 'HOP! The crowd lost it' : `Crowd at ${s.name}`);
+        const n = m.stops.filter((v) => v.done).length;
+        if (n === 2 && !m.chased) { m.chased = true; spawnGangCar(G.zone.id); spawnGangCar(G.zone.id); announce('BOSTON DYNAMICS IS CHASING THE FLOAT', '#eef1f5'); }
+        if (n === 3) say(G.gf, 'Babe I am literally on the float. This is my moment.', 3);
+      }
+    },
+    objective(m) { if (m.phase === 'board') return `${COIN} PARADE · get in the gold lowrider (Tyler and Luclanka ride along)`; const n = m.stops.filter((v) => v.done).length; return `${COIN} PARADE · hype stop ${Math.min(n + 1, m.stops.length)}/${m.stops.length} · H to hop at a stop · ${Math.ceil(m.timeLeft)}s`; },
+    target(m) { if (m.phase === 'board' && G.inCar !== m.car) return { x: m.car.x, y: m.car.y, color: '#ffd25a' }; const s = m.stops.find((v) => !v.done); return s && { x: s.x, y: s.y, color: s.color }; },
+    markers(m, venue, L) { if (m.phase === 'board' && G.inCar !== m.car) L.push({ key: 'float', x: m.car.x, y: m.car.y, r: 44, color: '#ffd25a', beam: true, label: 'THE FLOAT', follow: m.car }); else { const s = m.stops.find((v) => !v.done); if (s) venue('stop' + s.name, s, 70); } },
+  },
+  sb_castle: {
+    info: ['Castle Island Pump Party', 'Throw the $TYLER launch party at Castle Island. Boston Dynamics is coming to shut it down. Hold the party through three waves.'],
+    start(m) {
+      const lab = G.world.labels.find((l) => l.text === 'CASTLE ISLAND');
+      const v = lab ? { x: lab.x, y: lab.y + 60 } : pickVenue(800, 1600, 'PUMP PARTY', '#7CFC8A'); if (!v) return false;
+      let spot = null; for (let k = 0; k < 40 && !spot; k++) { const x = v.x + rand(-80, 80), y = v.y + rand(-80, 80); if (freeAt(x, y, 24) && !G.world.inWater(x, y)) spot = { x, y }; }
+      spot = spot || v; m.party = { x: spot.x, y: spot.y, name: 'PUMP PARTY', color: '#7CFC8A', done: false };
+      m.phase = 'go'; m.wave = 0; m.members = []; m.waveT = 0; m.away = 0; m.reward = 1000; m.resp = 120; m.timeLeft = 9999; return true;
+    },
+    update(m, dt) {
+      const P = G.player, pt = m.party, d = dist(P.x, P.y, pt.x, pt.y);
+      if (m.phase === 'go') {
+        if (d < 110 && !G.inCar) {
+          if (!withTyler()) return nagGF(m, dt, 'The party needs its mascot. Bring Tyler.');
+          if (!withGF()) return nagGF(m, dt);
+          m.phase = 'hold'; m.waveT = 2.5; G.gf.goal = { x: pt.x - 30, y: pt.y + 20, face: 0 }; G.tyler.goal = { x: pt.x + 20, y: pt.y - 10, face: Math.PI };
+          announce('PUMP PARTY', '#7CFC8A'); say(G.tyler, 'Welcome to my party. Please buy my coin.', 3.5);
+        }
+        return;
+      }
+      if (d > 300) { m.away += dt; if (m.away > 12) return 'fail:You left the party. Boston Dynamics took the speakers.'; if (Math.floor(m.away * 2) % 4 === 0) nagGF(m, dt, 'Get back to the party!'); } else m.away = 0;
+      m.members = m.members.filter((r) => !r.dead);
+      if (!m.members.length) {
+        if (m.wave >= 3) return 'pass';
+        m.waveT -= dt;
+        if (m.waveT <= 0) {
+          m.wave++; m.waveT = 3; const n = 2 + m.wave * 2;
+          for (let k = 0; k < 2; k++) { const p = findSpawn(380, 700, false, 20) || { x: pt.x + rand(-400, 400), y: pt.y - 400 }; m.members.push(...bdCrew(p, Math.ceil(n / 2), BD_LINES.party, 12)); }
+          announce(`WAVE ${m.wave}/3`, '#eef1f5'); if (m.wave > 1) pumpCoin(1.5, rand(150, 300), 'The party is trending');
+        }
+      }
+    },
+    objective(m) { if (m.phase === 'go') return 'PUMP PARTY · bring Tyler and Luclanka to Castle Island'; return `PUMP PARTY · Boston Dynamics wave ${m.wave}/3 · ${m.members.filter((r) => !r.dead).length} left · stay at the party`; },
+    target(m) { return { x: m.party.x, y: m.party.y, color: '#7CFC8A' }; },
+    markers(m, venue, L) { L.push({ key: 'party', x: m.party.x, y: m.party.y, r: m.phase === 'go' ? 60 : 300, color: '#7CFC8A', beam: m.phase === 'go', big: m.phase !== 'go', label: m.phase === 'go' ? 'PUMP PARTY' : null }); },
+    finish() {
+      const c = save.coin || (save.coin = { mcap: 0, holders: 0 }); c.mcap = Math.max(Math.round(c.mcap * 2), 6900000); c.holders = Math.max(c.holders + 2000, 4200);
+      sbStory().done = true;
+      cineSeq([
+        { title: `${COIN} IS TRENDING`, sub: `${fmtBig(c.mcap)} and climbing. ${c.holders.toLocaleString('en-US')} holders. Somebody in Back Bay just bought a billion of it.`, dur: 6 },
+        { title: 'BOSTON DYNAMICS IS FURIOUS', sub: 'They are calling it a rug on every channel. They are also quietly buying it.', dur: 5 },
+        { title: 'NEXT: BACK BAY', sub: 'South Boston is done. Back Bay is coming soon. Tyler would like a brownstone.', dur: 6 },
+      ]);
+    },
+  },
+};
+for (const [k, v] of Object.entries(STORY)) MISSION_INFO[k] = v.info;
+Object.assign(MISSION_ICON, { sb_famous: '📸', sb_fud: '🧻', sb_parade: '🎉', sb_castle: '🏰' });
+// --- campaign route shown on the zone map. Only South Boston is playable for now (see docs/CAMPAIGN.md).
+const CAMPAIGN = [
+  { name: 'South Boston', short: 'Southie', where: 'Massachusetts', zone: 'southie', blurb: 'Tommy buys Tyler with his last dollar, pays Luclanka’s rent with a memecoin, and starts a feud with Boston Dynamics.' },
+  { name: 'Back Bay', short: 'Brownstones', where: 'Massachusetts', blurb: 'Old money, brunch, and the whales who could make $TYLER huge.' },
+  { name: 'Seaport', short: 'Innovation District', where: 'Massachusetts', blurb: 'Glass towers and venture bots who have never seen a coin this dumb.' },
+  { name: 'Somersworth', short: 'The Hilltop City', where: 'New Hampshire', blurb: 'The crew heads north. Quiet mill town, loud memecoin.' },
+  { name: 'Portsmouth', short: 'Seacoast', where: 'New Hampshire', blurb: 'Tugboats, brick sidewalks and a harbor full of new holders.' },
+  { name: 'Wolfeboro', short: 'Lake Winnipesaukee', where: 'New Hampshire', blurb: 'Lake houses, boat parades and the oldest summer money in America.' },
+  { name: 'Miami', short: 'For the winter', where: 'Florida', blurb: 'The crew winters in Miami. Tyler gets a tiny linen suit.' },
+  { name: 'Tommy’s HQ', short: 'Home', where: 'New Hampshire', blurb: 'Back to New Hampshire, rich. Tommy builds his headquarters with humans on the payroll.' },
+];
+
 function missionAvailable() { return !G.attract && G.running && !!G.world.city && !!G.gf && !G.gf.dead && (!G.mission || G.mission.done) && G.missionCD <= 0 && !G.war && !G.attack && !(G.boss && !G.boss.dead); }
 function missionFeasible(ty) { void ty; return true; }
 function nextMissionType() {
-  if (!save.rentPaid) return 'rent';                                     // the first mission, always
+  if (isSouthie()) { if (!save.rentPaid) return 'rent'; const st = sbStory(); if (st.step < SB_CHAIN.length) return SB_CHAIN[st.step]; }   // South Boston story first
   const n = save.missionsDone || 0, base = n < MISSION_TYPES.length ? n : (n * 7 + G.zi) % MISSION_TYPES.length;
   for (let k = 0; k < MISSION_TYPES.length; k++) { const ty = MISSION_TYPES[(base + k) % MISSION_TYPES.length]; if (missionFeasible(ty)) return ty; }
   return 'shop';
@@ -3010,7 +3241,7 @@ function startMission(type) {
     m.spot = { x: sp.x, y: sp.y, name: sp.text, color: '#5fe0ff' }; m.phase = 'go'; m.wait = 0; m.poseT = 0; m.price = pricey(80); m.timeLeft = 300;
   } else if (type === 'rent') {
     m.resp = 100; m.timeLeft = 9999; m.phase = 'crew'; m.wait = 0; m.mcap = 69; m.bag = 0;
-    m.title = RENT_TITLE; m.line = "Luclanka's Clankmo is at -$412 CTA dollars. Send $1000 by Clankmo to her roommate Madaclank. Objective: launch a memecoin with your homies."; m.storyT = 0;
+    m.title = RENT_TITLE; m.line = "You spent your last dollar on Tyler. Luclanka's Clankmo is at -$412 CTA dollars, so the $1000 goes to her roommate Madaclank. Objective: launch a memecoin with your homies, starring Tyler."; m.storyT = 0;
     m.crewSpot = pickVenue(220, 520, 'YOUR HOMIES', '#c81922'); m.chat = pickVenue(500, 1100, 'THE GROUP CHAT', '#5fe0ff');
     if (!m.crewSpot || !m.chat) { G.missionCD = 3; return; }
     m.crew = [];
@@ -3019,6 +3250,8 @@ function startMission(type) {
     for (let i = 0; i < 3; i++) { const v = pickVenue(300 + i * 120, 1400, SHILL[i][0], SHILL[i][1]); if (v) m.shills.push(v); }
     m.exchange = pickVenue(400, 1400, 'THE EXCHANGE', '#7CFC8A');
     if (!m.crew.length || m.shills.length < 2 || !m.exchange) { G.missionCD = 3; return; }
+  } else if (STORY[type]) {
+    if (!STORY[type].start(m)) { toast('Not right now. Try again in a minute.'); G.missionCD = 3; return; }
   } else if (type === 'ex') {
     m.resp = 90;
     const p = findSpawn(700, 1300, false, 22); if (!p) { toast('He left her on read. Try again in a minute.'); G.missionCD = 3; return; }
@@ -3026,19 +3259,23 @@ function startMission(type) {
     spawnGangGroup(G.zone.id, p, 2); m.target = r; m.line = `${r.name} keeps sliding into Luclanka's DMs. He's across town with his boys. Make him stop.`;
   }
   G.mission = m; G.cine = { t: 3.6, title: m.title, sub: m.line }; SFX.setMood(G.zi, 1); SFX.fanfare();
-  say(g, pick(GF_LINES[{ openhouse: 'house' }[type] || type]), 3.2);
-  if (type === 'rent') { G.cine = { t: 7, dur: 7, title: RENT_TITLE, sub: "Luclanka's Clankmo is at -$412 CTA dollars, so you're paying her roommate Madaclank. Objective: launch a memecoin with your homies." }; announce('RENT IS DUE', '#ff5fb8'); }
+  if (STORY[type]) { if (G.tyler) say(G.tyler, pick(TY_LINES.mission), 3); } else say(g, pick(GF_LINES[{ openhouse: 'house' }[type] || type]), 3.2);
+  if (type === 'rent') { G.cine = { t: 7, dur: 7, title: RENT_TITLE, sub: "You spent your last dollar on Tyler, and Luclanka's Clankmo is at -$412 CTA dollars. Objective: launch a memecoin with your homies, starring Tyler." }; announce('RENT IS DUE', '#ff5fb8'); }
 }
 function passMission() {
   const m = G.mission; m.done = true; G.cash += m.reward || 0; addRespect(m.resp); save.missionsDone = (save.missionsDone || 0) + 1; G.missionCD = 25;
   if (G.gf) { G.gf.goal = null; hearts(G.gf, 7); }
-  if (m.type === 'rent') { save.rentPaid = true; for (const h of m.crew || []) h.rentCrew = false; }
-  banner(m.type === 'rent' ? 'RENT PAID' : 'ERRAND COMPLETE', `LUV +${m.resp}` + (m.spent ? ` · you spent ${fmtCash(m.spent)}` : '')); SFX.fanfare(); SFX.setMood(G.zi, 0); writeSave();
+  if (G.tyler) G.tyler.goal = null;
+  if (m.type === 'rent') { save.rentPaid = true; for (const h of m.crew || []) h.rentCrew = false; cineSeq([{ title: 'THE PLAN', sub: `Rent is paid and ${COIN} is live. Now make it huge: get Tyler noticed, out-hype Boston Dynamics, and own South Boston.`, dur: 6 }]); }
+  if (STORY[m.type]) { const st = sbStory(); st.step = Math.max(st.step, SB_CHAIN.indexOf(m.type) + 1); if (STORY[m.type].finish) STORY[m.type].finish(); }
+  const coinTxt = save.coin ? ` · ${COIN} ${fmtBig(save.coin.mcap)}` : '';
+  banner(m.type === 'rent' ? 'RENT PAID' : STORY[m.type] ? 'MISSION PASSED' : 'ERRAND COMPLETE', (m.reward ? `+${fmtCash(m.reward)} · ` : '') + `LUV +${m.resp}` + (m.spent ? ` · you spent ${fmtCash(m.spent)}` : '') + (STORY[m.type] || m.type === 'rent' ? coinTxt : '')); SFX.fanfare(); SFX.setMood(G.zi, 0); writeSave();
 }
 function failMission(why) {
   const m = G.mission; m.done = true; m.failed = true; G.missionCD = 15;
   if (G.gf) { G.gf.goal = null; say(G.gf, pick(GF_LINES.mad), 3.5); }
-  addRespect(-15); banner('SHE IS NOT HAPPY', why || ''); SFX.setMood(G.zi, 0);
+  if (G.tyler) G.tyler.goal = null;
+  if (STORY[m.type]) { G.missionCD = 6; banner('MISSION FAILED', why || ''); } else { addRespect(-15); banner('SHE IS NOT HAPPY', why || ''); } SFX.setMood(G.zi, 0);
   if (m.type === 'ex' && m.target) m.target.hit = false;
   if (m.type === 'rent') { G.missionCD = 6; for (const h of m.crew || []) { h.rentCrew = false; if (!h.dead && h.follow && G.homies.length > homieCap()) { h.follow = false; G.homies = G.homies.filter((x) => x !== h); } } }
 }
@@ -3046,11 +3283,11 @@ function nagGF(m, dt, msg) { m.nagT -= dt; if (m.nagT <= 0) { m.nagT = 4; toast(
 function crewNear() { const P = G.player; return G.homies.some((h) => !h.dead && (h.riding || dist(h.x, h.y, P.x, P.y) < 170)); }
 function updateMission(dt) {
   G.missionCD -= dt;
-  if ((!G.mission || G.mission.done) && !save.rentPaid && !G.cine && missionAvailable()) startMission('rent');   // first mission starts itself
+  if ((!G.mission || G.mission.done) && isSouthie() && sbStory().intro && !save.rentPaid && !G.cine && missionAvailable()) startMission('rent');   // first mission starts itself after the opening
   const m = G.mission; if (!m || m.done) return; const P = G.player, g = G.gf;
   m.t += dt; m.timeLeft -= dt;
-  if (P.dead) return failMission('You got scrapped. She posted about it.');
-  if (m.timeLeft <= 0) return failMission("Out of time. She's texting her friends about you.");
+  if (P.dead) return failMission(STORY[m.type] ? 'You got scrapped. Boston Dynamics posted about it.' : 'You got scrapped. She posted about it.');
+  if (m.timeLeft <= 0) return failMission(STORY[m.type] ? 'Out of time. The hype died.' : "Out of time. She's texting her friends about you.");
   if (!g || g.dead) return failMission('Luclanka left.');
   const near = withGF();
   if (m.type === 'shop') {
@@ -3116,43 +3353,51 @@ function updateMission(dt) {
     m.storyT += dt;
     const beat = (t, who, line, d = 3.6) => { if (m.storyT - dt < t && m.storyT >= t && who && !who.dead) say(who, line, d); };
     beat(7.5, g, 'Babe. Rent is due. $1000.');
-    beat(11.5, g, 'Ok so my Clankmo is at negative 412 CTA dollars. Long story.', 4);
-    beat(16, g, "Don't pay ME. Clankmo it straight to Madaclank. My roommate.", 4);
-    if (m.storyT - dt < 16 && m.storyT >= 16) toast('💸 Clankmo: Luclanka\'s balance is -$412 CTA. Rent goes to her roommate Madaclank.');
-    beat(20.5, g, 'Your homies have a "plan"? Oh my god.', 3);
+    beat(10.5, g, 'And you spent our last dollar on a... tiny man?', 3.5);
+    beat(13.5, P, 'He was on sale, baby. Look at his little tie.', 3.5);
+    beat(14.5, G.tyler, 'It is a clip-on.', 2.5);
+    beat(18, g, 'Ok so my Clankmo is at negative 412 CTA dollars. Long story.', 4);
+    beat(22.5, g, "Don't pay ME. Clankmo it straight to Madaclank. My roommate.", 4);
+    if (m.storyT - dt < 22.5 && m.storyT >= 22.5) toast('💸 Clankmo: Luclanka\'s balance is -$412 CTA. Rent goes to her roommate Madaclank.');
+    beat(27, P, 'I got you, Luclanka. Me and the homies got a plan.', 3.5);
+    beat(30.5, g, 'Your homies have a "plan"? Oh my god.', 3);
     if (m.phase === 'crew') {
       if (!alive.length) return failMission('Your homies got scrapped before the launch.');
-      for (const h of alive) if (!h.follow && dist(P.x, P.y, h.x, h.y) < 110) { h.follow = true; G.homies.push(h); if (h.weapon === 'fists') h.weapon = 'pistol'; say(h, pick(['Tommy! We got a play', 'Bro. Memecoin. Hear me out.', "We're gonna be rich, fam", 'Ticker is $CLANK. Trust.']), 3); SFX.pickup(); }
-      if (alive.every((h) => h.follow)) { m.phase = 'launch'; toast('Homies in. Take them to the group chat to launch the coin.'); say(g, pick(GF_LINES.rent), 3); }
+      for (const h of alive) if (!h.follow && dist(P.x, P.y, h.x, h.y) < 110) { h.follow = true; G.homies.push(h); if (h.weapon === 'fists') h.weapon = 'pistol'; say(h, pick(['Tommy! We got a play', 'Bro. Memecoin. Tyler is the logo.', "Look at that little suit. That's a coin, fam.", 'Ticker is $TYLER. Trust.']), 3); SFX.pickup(); }
+      if (alive.every((h) => h.follow)) { m.phase = 'launch'; toast('Homies in. Take them and Tyler to the group chat to launch $TYLER.'); say(g, pick(GF_LINES.rent), 3); }
     } else if (m.phase === 'launch') {
       if (dist(P.x, P.y, m.chat.x, m.chat.y) < 80 && !G.inCar) {
         if (!crewNear()) nagGF(m, dt, 'Bring your homies. It is a group chat.');
-        else { m.wait += dt; if (Math.random() < dt * 10) addP({ t: 'text', x: m.chat.x + rand(-40, 40), y: m.chat.y + rand(-20, 20), vx: 0, vy: -40, life: 1, max: 1, text: pick(['🚀', 'LFG', 'WAGMI', '$CLANK', '💎🙌']), color: '#5fe0ff' });
-          if (m.wait >= 4) { m.phase = 'shill'; m.mcap = 4200; announce('$CLANK LAUNCHED', '#5fe0ff'); SFX.fanfare(); say(alive[0], "We're live! Now we SHILL.", 3); toast('$CLANK is live. Shill it in three places with your crew.'); } }
+        else if (!withTyler()) nagGF(m, dt, 'Tyler has to be in the launch photo. He IS the coin.');
+        else { m.wait += dt; if (Math.random() < dt * 10) addP({ t: 'text', x: m.chat.x + rand(-40, 40), y: m.chat.y + rand(-20, 20), vx: 0, vy: -40, life: 1, max: 1, text: pick(['🚀', 'LFG', 'WAGMI', '$TYLER', '💎🙌', '👔']), color: '#5fe0ff' });
+          if (m.wait >= 4) { m.phase = 'shill'; m.mcap = 4200; save.coin = { mcap: 4200, holders: 12 }; announce('$TYLER LAUNCHED', '#5fe0ff'); SFX.fanfare(); say(alive[0], "We're live! Now we SHILL.", 3); say(G.tyler, 'I am on the blockchain now.', 3); toast('$TYLER is live. Shill it in three places with your crew.'); } }
       } else m.wait = Math.max(0, m.wait - dt);
     } else if (m.phase === 'shill') {
       const sp = m.shills.find((v) => !v.done);
-      if (!sp) { m.phase = 'cashout'; m.bag = RENT + 250; announce('SELL BEFORE THE RUG', '#7CFC8A'); toast(`Your bag is worth ${fmtCash(m.bag)}. Get to the exchange and cash out.`); }
+      if (!sp) { m.phase = 'cashout'; m.bag = RENT + 250; announce('SELL A SLIVER. HOLD THE REST.', '#7CFC8A'); toast(`Sell just enough for rent (${fmtCash(m.bag)}) at the exchange. The crew holds the rest.`); }
       else if (dist(P.x, P.y, sp.x, sp.y) < 70 && !G.inCar) {
         if (!crewNear()) nagGF(m, dt, 'Your homies need to be here to shill.');
         else {
-          sp.done = true; m.mcap = Math.round(m.mcap * rand(6, 9)); floatText(P.x, P.y - 50, '📈 $CLANK ' + fmtCash(m.mcap), '#7CFC8A'); SFX.cash();
+          sp.done = true; m.mcap = Math.round(m.mcap * rand(2.1, 2.5)); save.coin = { mcap: m.mcap, holders: (save.coin ? save.coin.holders : 12) + randi(20, 45) }; floatText(P.x, P.y - 50, '📈 $TYLER ' + fmtBig(m.mcap), '#7CFC8A'); SFX.cash();
           for (const h of alive) if (!h.sayT || h.sayT <= 0) { say(h, pick(['Ape in!!', 'This is not financial advice', 'Next 1000x', 'Dev is based', 'Few understand']), 2.5); break; }
           const left = m.shills.filter((v) => !v.done).length;
-          if (left) { const p = findSpawn(250, 520, false, 20) || { x: sp.x + 300, y: sp.y }; for (const r of spawnGangGroup(G.zone.id, p, 2)) { r.alert = 10; r.target = P; r.lines = ['JEET THAT BAG', 'Rug it!', 'Dumping on you, clanker', 'Paper hands only']; say(r, pick(r.lines), 3); } toast(`Pumped. ${left} more to go. Jeets incoming, your homies have your back.`); }
+          if (left) { const p = findSpawn(250, 520, false, 20) || { x: sp.x + 300, y: sp.y }; for (const r of spawnGangGroup(G.zone.id, p, 2)) { r.alert = 10; r.target = P; r.lines = ['A coin with a CHILD on it? Dumping.', 'Boston Dynamics says: rug.', 'Nice baby. Weird coin.', 'Jeeting on you, red clanker']; say(r, pick(r.lines), 3); } toast(`Pumped. ${left} more to go. Boston Dynamics is coming to dump on it. Your homies have your back.`); }
         }
       }
     } else if (m.phase === 'cashout') {
-      if (dist(P.x, P.y, m.exchange.x, m.exchange.y) < 70 && !G.inCar) { G.cash += m.bag; floatText(P.x, P.y - 50, '+' + fmtCash(m.bag), '#7CFC8A'); SFX.cash(); m.phase = 'pay'; setTimeout(() => toast('$CLANK rugged 4 seconds later. You got out. Now Clankmo the rent to Madaclank.'), 800); }
+      if (dist(P.x, P.y, m.exchange.x, m.exchange.y) < 70 && !G.inCar) { G.cash += m.bag; floatText(P.x, P.y - 50, '+' + fmtCash(m.bag), '#7CFC8A'); SFX.cash(); m.phase = 'pay'; say(alive[0] || P, 'We sold 2%. We hold the rest. Diamond servos.', 3); setTimeout(() => toast('Rent money secured. The crew is holding the rest of the $TYLER bag. Now Clankmo Madaclank.'), 800); }
     } else if (m.phase === 'pay') {
       if (near && !G.inCar) {
         if (!simpPay(RENT, 'Clankmo to @Madaclank · "luclanka rent 🏠"')) { G.cash = Math.max(G.cash, RENT); return; }
-        announce('CLANKMO SENT', '#3d95ce'); say(g, 'Did Madaclank get it? Screenshot it. Babe. Husband material. Almost.', 4); hearts(g, 12);
+        announce('CLANKMO SENT', '#3d95ce'); say(g, 'Did Madaclank get it? Screenshot it. Babe. Husband material. Almost.', 4); say(P, "Rent's handled, baby. Always.", 3.5); hearts(g, 12);
         setTimeout(() => toast('💬 Madaclank: "got it. tell her the dishes are still in the sink"'), 2600);
         return passMission();
       }
       nagGF(m, dt, 'Find Luclanka so she can watch you Clankmo Madaclank.');
     }
+  } else if (STORY[m.type]) {
+    const r = STORY[m.type].update(m, dt);
+    if (r === 'pass') return passMission(); if (typeof r === 'string' && r.startsWith('fail:')) return failMission(r.slice(5));
   } else if (m.type === 'ex') { if (m.target.dead) { say(g, 'Omg. He was kind of a loser anyway.', 3); return passMission(); } }
 }
 function missionObjective() {
@@ -3162,8 +3407,9 @@ function missionObjective() {
   if (m.type === 'openhouse') { if (m.phase === 'go') return `OPEN HOUSE · take her to the showing · ${t}s`; const rm = m.rooms.find((r) => !r.done); return m.phase === 'tour' ? `OPEN HOUSE · tour the ${rm ? rm.name : 'house'} · ${t}s` : `OPEN HOUSE · deposit ${fmtCash(m.price)} at the sign · ${t}s`; }
   if (m.type === 'shower') { const left = m.items.filter((i) => !i.done); return left.length ? `BABY SHOWER · pick up ${left.map((i) => i.name.toLowerCase()).join(', ')} · ${t}s` : `BABY SHOWER · get to the party · ${t}s`; }
   if (m.type === 'brunch') return m.phase === 'go' ? `BRUNCH · take her to brunch · ${fmtCash(m.price)} · ${t}s` : m.phase === 'eat' ? `BRUNCH · ${Math.ceil(Math.max(0, 12 - m.wait))}s of mimosas · ${t}s` : `PHOTO OP · ${m.spot.name} · stand still with her · ${t}s`;
-  if (m.type === 'rent') { const sp = m.shills.find((v) => !v.done), cap = ' · $CLANK ' + fmtCash(m.mcap);
-    return "PAY LUCLANKA'S RENT ($1000) · " + ({ crew: '1/5 round up your homies', launch: '2/5 launch a memecoin with your homies at the group chat', shill: `3/5 shill it: ${sp ? sp.name : ''}` + cap, cashout: `4/5 cash out ${fmtCash(m.bag)} at the exchange`, pay: '5/5 Clankmo $1000 to Madaclank, her roommate (stand with Luclanka)' })[m.phase]; }
+  if (m.type === 'rent') { const sp = m.shills.find((v) => !v.done), cap = ' · $TYLER ' + fmtBig(m.mcap);
+    return "PAY LUCLANKA'S RENT ($1000) · " + ({ crew: '1/5 round up your homies', launch: '2/5 launch $TYLER with your homies and Tyler at the group chat', shill: `3/5 shill it: ${sp ? sp.name : ''}` + cap, cashout: `4/5 cash out ${fmtCash(m.bag)} at the exchange`, pay: '5/5 Clankmo $1000 to Madaclank, her roommate (stand with Luclanka)' })[m.phase]; }
+  if (STORY[m.type]) return STORY[m.type].objective(m);
   if (m.type === 'ex') return `THE EX · scrap ${m.target.name} · ${t}s`;
   return null;
 }
@@ -3176,6 +3422,7 @@ function missionTarget() {
   if (m.type === 'shower') { const left = m.items.filter((i) => !i.done); if (!left.length) return pt(m.party); let best = null, bd = 1e9; for (const it of left) { const d = dist(it.x, it.y, G.player.x, G.player.y); if (d < bd) { bd = d; best = it; } } return pt(best); }
   if (m.type === 'brunch') return m.phase === 'photo' ? pt(m.spot) : pt(m.venue);
   if (m.type === 'rent') { if (m.phase === 'crew') { const h = m.crew.find((x) => !x.dead && !x.follow); return h ? { x: h.x, y: h.y, color: '#c81922' } : null; } if (m.phase === 'launch') return pt(m.chat); if (m.phase === 'shill') return pt(m.shills.find((v) => !v.done)); if (m.phase === 'cashout') return pt(m.exchange); return G.gf.riding ? null : { x: G.gf.x, y: G.gf.y, color: GF_PAINT }; }
+  if (STORY[m.type]) return STORY[m.type].target(m);
   if (m.type === 'ex') return { x: m.target.x, y: m.target.y, color: '#ff4d4d' };
   return null;
 }
@@ -3192,6 +3439,7 @@ function buildMarkers() {
     if (m.type === 'shower') { const left = m.items.filter((i) => !i.done); if (left.length) left.forEach((v, i) => venue('item' + v.name, v)); else venue('party', m.party, 70); }
     if (m.type === 'brunch') { if (m.phase === 'photo') venue('photo', m.spot, 60); else venue('brunch', m.venue, m.phase === 'go' ? 34 : 60); }
     if (m.type === 'rent') { if (m.phase === 'crew') { const h = m.crew.find((x) => !x.dead && !x.follow); if (h) L.push({ key: 'crew', x: h.x, y: h.y, r: 40, color: '#c81922', beam: true, label: 'YOUR HOMIES', follow: h }); } if (m.phase === 'launch') venue('chat', m.chat, 60); if (m.phase === 'shill') m.shills.forEach((v, i) => venue('shill' + i, v, 50)); if (m.phase === 'cashout') venue('exch', m.exchange, 50); if (m.phase === 'pay' && !G.gf.riding) L.push({ key: 'rent', x: G.gf.x, y: G.gf.y, r: 30, color: GF_PAINT, beam: true, label: 'CLANKMO MADACLANK' }); }
+    if (STORY[m.type]) STORY[m.type].markers(m, venue, L);
     if (m.type === 'ex' && !m.target.dead) L.push({ key: 'ex', x: m.target.x, y: m.target.y, r: 30, color: '#ff4d4d', beam: false, follow: m.target });
   }
   if (G.war) { const c = blockCenter(G.war.block); L.push({ key: 'war', x: c.x, y: c.y, r: 190, color: '#ff4d4d', beam: false, big: true }); }
@@ -3200,15 +3448,16 @@ function buildMarkers() {
 }
 function updateTerritory(dt) {
   if (G.attract) return;
-  updateWar(dt); updateAttacks(dt); updateIncome(dt); updateHomies(dt); updateGF(dt); updateMission(dt); buildMarkers();
-  if (G.cine) { G.cine.t -= dt; if (G.cine.t <= 0) G.cine = null; }
+  updateWar(dt); updateAttacks(dt); updateIncome(dt); updateHomies(dt); updateGF(dt); updateTyler(dt); updateMission(dt); buildMarkers();
+  if (G.cine) { G.cine.t -= dt; if (G.cine.t <= 0) { G.cine = null; nextCine(); } }
 }
 function territoryObjective() {
   const z = G.zone;
   const mo = missionObjective(); if (mo) return mo;
-  if (missionAvailable()) return save.rentPaid ? 'LUCLANKA WANTS SOMETHING · walk up to her and press B' : RENT_TITLE;
+  if (missionAvailable()) { if (isSouthie() && !save.rentPaid) return RENT_TITLE; const nt = nextMissionType(); if (STORY[nt]) return `NEXT ${COIN} JOB: ${MISSION_INFO[nt][0].toUpperCase()} · talk to Luclanka or Tyler (B)`; return 'LUCLANKA WANTS SOMETHING · walk up to her and press B'; }
   if (G.war) { const w = G.war; return (w.outT > 0 ? `GET BACK TO THE BLOCK · ${Math.ceil(12 - w.outT)}s · ` : '') + `GANG WAR · wave ${Math.max(1, w.wave)}/3 · ${w.members.length} left`; }
   if (G.attack) return `DEFEND YOUR TURF · ${G.attack.members.length} attackers · ${Math.ceil(G.attack.t)}s`;
+  if (G.liberated && isSouthie()) return 'Southie is yours. Back Bay is coming soon.';
   if (G.liberated) return G.zi < ZONES.length - 1 ? (save.unlocked > G.zi + 1 ? `Turf liberated! Open the MAP to roll into ${ZONES[G.zi + 1].name}` : 'Turf liberated!') : 'All of New England is yours. Free roam, clanker.';
   if (G.bossSpawned) return `Take down ${z.boss.name} at the ${z.gang.name} HQ`;
   if (G.world.city) { const tc = turfCounts(); return `Take over ${z.short}: ${tc.owned}/${turfNeeded()} blocks · scrap 3 ${z.gang.name} on a block to start a war`; }

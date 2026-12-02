@@ -41,6 +41,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .bar.ar > div { background: linear-gradient(#f6d77a, var(--gold)); }
 #cash { font: 400 30px var(--tag); color: #7CFC8A; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000; line-height: 1.05; }
 #heat { font-size: 22px; letter-spacing: 2px; text-shadow: 0 2px 2px #000; line-height: 1; }
+#coin { font: 600 12px Rubik, sans-serif; color: #7CFC8A; text-shadow: 1px 1px 0 #000; min-height: 0; }
+#coin:empty { display: none; }
+.zone-card.soon .zc-status { color: #9aa0a6; }
 #homies { font: 400 14px var(--tag); color: #ff8080; text-shadow: 1px 1px 0 #000; min-height: 0; }
 .bar.rs { height: 10px; margin-top: 2px; }
 .bar.rs > div { background: linear-gradient(#ffd27a, #c98a12); }
