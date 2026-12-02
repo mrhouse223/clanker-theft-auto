@@ -212,7 +212,7 @@ const G = {
   zone: null, zi: 0, world: null, robots: [], cars: [], drones: [], bullets: [], pickups: [], particles: [], decals: [],
   player: null, inCar: null, cash: 0, owned: {}, ammo: {}, weapon: 'pistol', armor: 0, heat: 0, heatT: 0,
   kills: 0, bossSpawned: false, boss: null, liberated: false, time: 0,
-  cam: { x: 1600, y: 1600, zoom: 1, shake: 0, yaw: -Math.PI / 2, pitch: 0.22, lookT: -10 }, running: false, paused: true, attract: false,
+  cam: { x: 1600, y: 1600, zoom: 1, shake: 0, yaw: -Math.PI / 2, pitch: 0.22, lookT: -10 }, rot: false, sens: (() => { try { const v = parseFloat(localStorage.getItem('cta_sens')); return v > 0 ? v : 1; } catch (e) { return 1; } })(), running: false, paused: true, attract: false,
   spawnT: 0, rivalT: 20, deadT: 0, hurtFlash: 0, saveT: 0, sirenT: 0, miniBase: null, bubbles: [],
   nades: [], grenades: 2, dashT: 0, dashCD: 0, dmgMul: 1, spdMul: 1, combo: 0, comboT: -10, hitStop: 0, tod: 0.4, weather: 'clear', weatherT: 60, wx: [],
   corpses: [], turf: [], war: null, attack: null, attackT: 0, incomeT: 60, provoke: null, homies: [], gf: null, mission: null, missionCD: 0, cine: null, markers: [], respect: 0, bounty: null, bountyT: 40, bolts: [], copT: 0, gangCarT: 30, statKills: 0, vices: {}, buffs: {}, store: null,
@@ -855,26 +855,34 @@ function lockMouse() {
   setTimeout(() => { if (!mouseLocked() && G.running && !G.paused && !input.touchMode && performance.now() - lockTriedAt < 1500 && !G.lockFailed) { G.lockFailed = true; toast('Mouse capture is blocked here — free-look is on: move the mouse to the screen edges to keep turning. Click to retry capture.'); } }, 900);
 }
 document.addEventListener('pointerlockerror', () => { G.lockFailed = true; toast('Mouse capture blocked — free-look mode. Push the mouse to the screen edge to keep turning.'); });
+// Phones in portrait get the whole game rotated 90° (see resize()); map screen coords back into game space.
+function evX(e) { return G.rot ? e.clientY : e.clientX; }
+function evY(e) { return G.rot ? window.innerWidth - e.clientX : e.clientY; }
+function evDX(e) { return G.rot ? (e.movementY || 0) : (e.movementX || 0); }
+function evDY(e) { return G.rot ? -(e.movementX || 0) : (e.movementY || 0); }
+const SENS_STEPS = [[0.6, 'Low'], [1, 'Normal'], [1.5, 'High'], [2.2, 'Very high']];
+function sensLabel() { const i = SENS_STEPS.findIndex(([v]) => Math.abs(v - G.sens) < 0.01); return 'Mouse: ' + (i >= 0 ? SENS_STEPS[i][1] : G.sens + 'x'); }
+function cycleSens() { let i = SENS_STEPS.findIndex(([v]) => Math.abs(v - G.sens) < 0.01); i = (i + 1) % SENS_STEPS.length; G.sens = SENS_STEPS[i][0]; try { localStorage.setItem('cta_sens', G.sens + ''); } catch (e) {} }
 canvas.addEventListener('pointerdown', (e) => {
   SFX.init(); SFX.resume();
   if (e.pointerType === 'mouse' && G.wheel) { closeWheel(e.button === 0); return; }
-  if (e.pointerType === 'mouse') { input.touchMode = false; input.mouse.down = e.button === 0; input.mouse.x = e.clientX; input.mouse.y = e.clientY; if (R3 && G.running && !G.attract && !G.paused && !mouseLocked()) { G.lockFailed = false; lockMouse(); } return; }
+  if (e.pointerType === 'mouse') { input.touchMode = false; input.mouse.down = e.button === 0; input.mouse.x = evX(e); input.mouse.y = evY(e); if (R3 && G.running && !G.attract && !G.paused && !mouseLocked()) { G.lockFailed = false; lockMouse(); } return; }
   input.touchMode = true; setTouchUI(true);
-  if (G.wheel) { const dx = e.clientX - SW / 2, dy = e.clientY - SH / 2; if (Math.hypot(dx, dy) < Math.min(SW, SH) * 0.16) closeWheel(false); else { wheelPick(dx, dy); closeWheel(true); } return; }
-  const st = e.clientX < SW / 2 ? input.move : input.aim;
+  if (G.wheel) { const dx = evX(e) - SW / 2, dy = evY(e) - SH / 2; if (Math.hypot(dx, dy) < Math.min(SW, SH) * 0.16) closeWheel(false); else { wheelPick(dx, dy); closeWheel(true); } return; }
+  const st = evX(e) < SW / 2 ? input.move : input.aim;
   if (st.id !== null) return;
-  st.id = e.pointerId; st.ox = st.x = e.clientX; st.oy = st.y = e.clientY; st.dx = st.dy = 0;
-  canvas.setPointerCapture?.(e.pointerId);
+  st.id = e.pointerId; st.ox = st.x = evX(e); st.oy = st.y = evY(e); st.dx = st.dy = 0;
+  try { canvas.setPointerCapture?.(e.pointerId); } catch (err) { /* synthetic or already-released pointer */ }
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerType === 'mouse' && G.wheel) { if (document.pointerLockElement) { G.wheel.cx += e.movementX || 0; G.wheel.cy += e.movementY || 0; wheelPick(G.wheel.cx, G.wheel.cy); } else wheelPick(e.clientX - SW / 2, e.clientY - SH / 2); return; }
-  if (e.pointerType === 'mouse') { if (R3 && G.running && !G.attract && !G.paused) { const k = mouseLocked() ? 1 : 0.85; G.cam.yaw += (e.movementX || 0) * 0.0026 * k; G.cam.pitch = clamp(G.cam.pitch + (e.movementY || 0) * 0.0018 * k, -0.12, 0.7); if (e.movementX || e.movementY) G.cam.lookT = G.time; input.mouse.inside = true; } input.mouse.x = e.clientX; input.mouse.y = e.clientY; if (input.touchMode) { input.touchMode = false; setTouchUI(false); } return; }
+  if (e.pointerType === 'mouse' && G.wheel) { if (document.pointerLockElement) { G.wheel.cx += evDX(e); G.wheel.cy += evDY(e); wheelPick(G.wheel.cx, G.wheel.cy); } else wheelPick(evX(e) - SW / 2, evY(e) - SH / 2); return; }
+  if (e.pointerType === 'mouse') { if (R3 && G.running && !G.attract && !G.paused) { const k = (mouseLocked() ? 1 : 0.85) * G.sens; G.cam.yaw += evDX(e) * 0.0032 * k; G.cam.pitch = clamp(G.cam.pitch + evDY(e) * 0.0022 * k, -0.12, 0.7); if (e.movementX || e.movementY) G.cam.lookT = G.time; input.mouse.inside = true; } input.mouse.x = evX(e); input.mouse.y = evY(e); if (input.touchMode) { input.touchMode = false; setTouchUI(false); } return; }
   for (const st of [input.move, input.aim]) {
     if (st.id !== e.pointerId) continue;
-    if (R3 && st === input.aim) { G.cam.yaw += (e.clientX - st.x) * 0.008; G.cam.pitch = clamp(G.cam.pitch + (e.clientY - st.y) * 0.004, -0.12, 0.7); G.cam.lookT = G.time; st.x = e.clientX; st.y = e.clientY; continue; }
-    let dx = e.clientX - st.ox, dy = e.clientY - st.oy; const d = Math.hypot(dx, dy);
-    if (d > STICK_R) { st.ox += (dx / d) * (d - STICK_R); st.oy += (dy / d) * (d - STICK_R); dx = e.clientX - st.ox; dy = e.clientY - st.oy; }
-    st.x = e.clientX; st.y = e.clientY; st.dx = dx / STICK_R; st.dy = dy / STICK_R;
+    if (R3 && st === input.aim) { G.cam.yaw += (evX(e) - st.x) * 0.008; G.cam.pitch = clamp(G.cam.pitch + (evY(e) - st.y) * 0.004, -0.12, 0.7); G.cam.lookT = G.time; st.x = evX(e); st.y = evY(e); continue; }
+    let dx = evX(e) - st.ox, dy = evY(e) - st.oy; const d = Math.hypot(dx, dy);
+    if (d > STICK_R) { st.ox += (dx / d) * (d - STICK_R); st.oy += (dy / d) * (d - STICK_R); dx = evX(e) - st.ox; dy = evY(e) - st.oy; }
+    st.x = evX(e); st.y = evY(e); st.dx = dx / STICK_R; st.dy = dy / STICK_R;
   }
 });
 document.addEventListener('mouseleave', () => { input.mouse.inside = false; });
@@ -2117,12 +2125,12 @@ function banner(title, sub) {
 }
 function show(id) { $(id).classList.remove('hidden'); }
 function hide(id) { $(id).classList.add('hidden'); }
-function setTouchUI(on) { document.body.classList.toggle('touch', on); }
+function setTouchUI(on) { const was = document.body.classList.contains('touch'); document.body.classList.toggle('touch', on); if (was !== on) resize(); }
 
 function togglePause() {
   if (!G.running || G.attract) return;
   if (G.paused) { G.paused = false; hide('screen-pause'); }
-  else { G.paused = true; show('screen-pause'); $('btn-sound').textContent = 'Sound: ' + (SFX.muted ? 'Off' : 'On'); $('btn-music').textContent = 'Radio: ' + STATIONS[RADIOX.station].name.split(' ·')[0]; }
+  else { G.paused = true; show('screen-pause'); $('btn-sound').textContent = 'Sound: ' + (SFX.muted ? 'Off' : 'On'); $('btn-music').textContent = 'Radio: ' + STATIONS[RADIOX.station].name.split(' ·')[0]; $('btn-sens').textContent = sensLabel(); $('btn-sens').classList.toggle('hidden', input.touchMode); }
 }
 function openMap() {
   if (G.running && !G.attract) { G.paused = true; writeSave(); }
@@ -3200,11 +3208,19 @@ function draw3DExtras(P) {
 // ---------------------------------------------------------------- main loop
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  SW = window.innerWidth; SH = window.innerHeight;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  // Phones are always played horizontal: in portrait the whole page is rotated 90° clockwise so the game is landscape.
+  const rot = vh > vw && matchMedia('(pointer:coarse)').matches && !document.body.classList.contains('norot');
+  G.rot = rot; const body = document.body; body.classList.toggle('rot', rot);
+  if (rot) { body.style.width = vh + 'px'; body.style.height = vw + 'px'; body.style.transform = `translate(${vw}px, 0) rotate(90deg)`; }
+  else { body.style.width = ''; body.style.height = ''; body.style.transform = ''; }
+  SW = rot ? vh : vw; SH = rot ? vw : vh;
+  body.classList.toggle('small', SW <= 820 || SH <= 500); body.classList.toggle('compact', SH <= 430);
   canvas.width = Math.floor(SW * DPR); canvas.height = Math.floor(SH * DPR);
   canvas.style.width = SW + 'px'; canvas.style.height = SH + 'px';
   if (R3) R3.resize(SW, SH);
 }
+window.addEventListener('orientationchange', () => setTimeout(resize, 60));
 window.addEventListener('resize', resize);
 let last = performance.now();
 function frame(now) {
@@ -3228,7 +3244,8 @@ function bindTap(id, fn) {
   const el = $(id);
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); SFX.resume(); fn(); });
 }
-bindTap('btn-play', () => { try { if (matchMedia('(pointer:coarse)').matches) document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} openMap(); });
+function goLandscape() { try { if (!matchMedia('(pointer:coarse)').matches) return; const p = document.documentElement.requestFullscreen?.(); const lock = () => { try { const q = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (q && q.catch) q.catch(() => {}); } catch (e) {} setTimeout(resize, 150); }; if (p && p.then) p.then(lock, () => { lock(); }); else lock(); } catch (e) {} }
+bindTap('btn-play', () => { goLandscape(); openMap(); });
 bindTap('btn-help', () => { show('screen-help'); });
 bindTap('btn-help-close', () => { hide('screen-help'); });
 bindTap('btn-resume', () => { togglePause(); lockMouse(); });
@@ -3255,6 +3272,7 @@ bindTap('btn-shop-close', () => { closeStore(); lockMouse(); });
 for (const k of ['beer', 'liquor', 'cigs', 'weed']) bindTap('vm-' + k, () => { useVice(k); toggleViceMenu(false); });
 bindTap('btn-music', () => { radio(1); $('btn-music').textContent = 'Radio: ' + STATIONS[RADIOX.station].name.split(' ·')[0]; });
 bindTap('btn-playlist', () => setRadioPlaylist());
+bindTap('btn-sens', () => { cycleSens(); $('btn-sens').textContent = sensLabel(); });
 bindTap('yt-skip', () => { if (RADIOX.station === 0 && RADIOX.yt) { try { RADIOX.yt.nextVideo(); } catch (e) {} } else if (RADIOX.station === 1 && RADIOX.files.length) { RADIOX.idx = (RADIOX.idx + 1) % RADIOX.files.length; localPlay(); } });
 bindTap('yt-hide', () => { applyStation(2, true); toast('📻 Radio off (R in a car to turn it back on)'); });
 { const sb = $('tb-swap'); let swT = 0, swTimer = null; sb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); SFX.resume(); swT = performance.now(); swTimer = setTimeout(() => { swTimer = null; openWheel(); }, 320); }); for (const t of ['pointerup', 'pointercancel']) sb.addEventListener(t, (e) => { e.preventDefault(); if (swTimer) { clearTimeout(swTimer); swTimer = null; if (!G.wheel) cycleWeapon(1); } }); }

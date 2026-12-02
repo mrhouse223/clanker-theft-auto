@@ -217,48 +217,50 @@ body.touch #yt-wrap iframe, body.touch #yt-wrap #yt { width: 200px; height: 200p
 #dead-sub { font: 400 20px var(--tag); text-shadow: 0 2px 3px #000; margin-top: 6px; }
 @keyframes slam { from { transform: scale(2.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
-#rotate-hint { display: none; }
+.title-kicker .beta { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 4px; background: #16c784; color: #04120c; font: 800 11px/1.4 Rubik, sans-serif; letter-spacing: 2px; text-transform: uppercase; vertical-align: middle; animation: betaPulse 1.6s ease-in-out infinite; }
+@keyframes betaPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(22,199,132,.55); } 50% { box-shadow: 0 0 0 7px rgba(22,199,132,0); } }
 
 /* ---------- Mobile ---------- */
-@media (max-width: 820px), (max-height: 500px) {
-  #hud-tl { width: 150px; gap: 3px; }
-  #cash { font-size: 21px; }
-  #heat { font-size: 15px; }
-  #clock, #buffs { font-size: 10px; }
-  .bar { height: 12px; }
-  .bar.hp span { font-size: 10px; top: -2px; }
-  #hud-top { width: min(40vw, 360px); }
-  #objective { font-size: 12px; padding: 5px 10px; }
-  #weapon { min-width: 96px; padding: 4px 9px; }
-  #weapon-name { font-size: 16px; }
-  #weapon-ammo { font-size: 15px; }
-  #btn-pause { width: 34px; height: 34px; }
-  #minimap-wrap { width: 96px; height: 96px; }
-  #touch-buttons button { width: 54px; height: 54px; font-size: 11px; }
-  #touch-buttons { gap: 8px; bottom: calc(130px + var(--safe-b)); }
-  #banner { top: 22%; }
-  .help-cols { grid-template-columns: 1fr; gap: 0; }
-  .panel { padding: 16px; }
-  #shop-list { grid-template-columns: 1fr; }
-  #combo-n { font-size: 20px; }
-}
-@media (max-height: 430px) {
-  .logo { font-size: clamp(48px, 17vh, 90px); }
-  .tagline { margin: 6px auto 8px; font-size: 13px; }
-  .starring { font-size: 15px; margin-top: 4px; }
-  .menu { margin-top: 6px; }
-  #touch-buttons { bottom: calc(118px + var(--safe-b)); grid-template-columns: repeat(3, auto); }
-  #touch-buttons button { width: 50px; height: 50px; }
-  #tb-shop { bottom: calc(14px + var(--safe-b)); padding: 8px 16px; font-size: 16px; }
-  #vice-menu { bottom: calc(60px + var(--safe-b)); }
-  .zone-card { padding: 8px 12px; }
-  .zc-blurb, #buffs { display: none; }
-}
-@media (orientation: portrait) and (pointer: coarse) {
-  #rotate-hint {
-    display: block; position: fixed; left: 50%; bottom: calc(16px + var(--safe-b)); transform: translateX(-50%); z-index: 20;
-    padding: 6px 12px; border-radius: 20px; background: rgba(0,0,0,.6); font-size: 12px; pointer-events: none; opacity: .8;
-  }
-  #hud-top { top: calc(118px + var(--safe-t)); width: 80vw; }
-  #touch-buttons { bottom: calc(190px + var(--safe-b)); }
-}
+/* body.small / body.compact are set by resize() from the GAME size (which is the rotated size on a portrait phone). */
+  body.small #hud-tl { width: 150px; gap: 3px; }
+  body.small #cash { font-size: 21px; }
+  body.small #heat { font-size: 15px; }
+  body.small #clock, body.small #buffs { font-size: 10px; }
+  body.small .bar.hp { height: 12px; }
+  body.small .bar.hp span { font-size: 10px; top: -2px; }
+  body.small #hud-top { width: min(40vw, 360px); }
+  body.small #objective { font-size: 12px; padding: 5px 10px; }
+  body.small #weapon { min-width: 96px; padding: 4px 9px; }
+  body.small #weapon-name { font-size: 16px; }
+  body.small #weapon-ammo { font-size: 15px; }
+  body.small #btn-pause { width: 34px; height: 34px; }
+  body.small #minimap-wrap { width: 96px; height: 96px; }
+  body.small #touch-buttons button { width: 54px; height: 54px; font-size: 11px; }
+  body.small #touch-buttons { gap: 8px; bottom: calc(130px + var(--safe-b)); }
+  body.small #banner { top: 22%; }
+  body.small .help-cols { grid-template-columns: 1fr; gap: 0; }
+  body.small .panel { padding: 16px; }
+  body.small #shop-list { grid-template-columns: 1fr; }
+  body.small #combo-n { font-size: 20px; }
+  body.compact .logo { font-size: clamp(48px, 17vh, 90px); }
+  body.compact .tagline { margin: 6px auto 8px; font-size: 13px; }
+  body.compact .starring { font-size: 15px; margin-top: 4px; }
+  body.compact .menu { margin-top: 6px; }
+  body.compact #touch-buttons { bottom: calc(118px + var(--safe-b)); grid-template-columns: repeat(3, auto); }
+  body.compact #touch-buttons button { width: 50px; height: 50px; }
+  body.compact #tb-shop { bottom: calc(14px + var(--safe-b)); padding: 8px 16px; font-size: 16px; }
+  body.compact #vice-menu { bottom: calc(60px + var(--safe-b)); }
+  body.compact .zone-card { padding: 8px 12px; }
+  body.compact .zc-blurb, body.compact #buffs { display: none; }
+/* Portrait phones: the whole page is rotated 90° by resize(); physical safe-area insets rotate with it. */
+body.rot { position: fixed; top: 0; left: 0; transform-origin: 0 0; overflow: hidden; --safe-t: env(safe-area-inset-right, 0px); --safe-r: env(safe-area-inset-bottom, 0px); --safe-b: env(safe-area-inset-left, 0px); --safe-l: env(safe-area-inset-top, 0px); }
+body.rot #hud-top { width: min(46%, 520px); }
+body.rot.small #hud-top { width: 40%; }
+/* viewport units point at the physical (portrait) viewport while rotated: swap vw<->vh */
+body.rot #banner-title { font-size: clamp(40px, 8vh, 88px); }
+body.rot #banner-sub { font-size: clamp(15px, 2.2vh, 22px); }
+body.rot #announce { font-size: clamp(30px, 6vh, 60px); }
+body.rot #toast { max-width: 86vh; }
+body.rot .logo { font-size: clamp(64px, 14vh, 150px); }
+body.rot.compact .logo { font-size: clamp(48px, 17vw, 90px); }
+body.rot .dead-title { font-size: clamp(80px, 18vh, 180px); }

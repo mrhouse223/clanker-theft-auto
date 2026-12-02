@@ -6,7 +6,7 @@
 <title>Cockstar Games</title>
 <meta name="description" content="Cockstar Games: home of Clanker Theft Auto I, a free 3D robot crime sandbox you play in the browser.">
 <meta property="og:title" content="Cockstar Games | Clanker Theft Auto I">
-<meta property="og:description" content="Clanker Theft Auto I is out now. Free, in your browser. Seven turfs across Massachusetts and New Hampshire, and a robo girlfriend who needs you to pay for everything.">
+<meta property="og:description" content="Clanker Theft Auto I is live in open beta. Free, in your browser. Seven turfs across Massachusetts and New Hampshire, and a robo girlfriend who needs you to pay for everything.">
 <meta property="og:image" content="assets/cover.webp">
 <link rel="icon" href="assets/cockstar-128.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,6 +45,10 @@
   .hero .wrap { position: relative; padding-bottom: 70px; padding-top: 120px; width: 100%; }
   .eyebrow { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--cyan); }
   .eyebrow::before { content: ''; width: 28px; height: 2px; background: var(--cyan); }
+  .live-dot { width: 10px; height: 10px; border-radius: 50%; background: #16c784; box-shadow: 0 0 0 0 rgba(22,199,132,.6); animation: livePulse 1.6s ease-in-out infinite; }
+  @keyframes livePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(22,199,132,.6); } 50% { box-shadow: 0 0 0 8px rgba(22,199,132,0); } }
+  .game .tag.live { background: #16c784; color: #04120c; }
+  .top .pill.cyan .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #16c784; margin-right: 8px; vertical-align: middle; animation: livePulse 1.6s ease-in-out infinite; }
   .title { margin: 14px 0 6px; font: 400 clamp(72px, 13vw, 190px) 'Anton', Impact, sans-serif; line-height: .86; letter-spacing: 1px; transform: skewX(-6deg); transform-origin: left bottom; text-shadow: 0 10px 40px rgba(0,0,0,.6); }
   .title .num { color: transparent; background: linear-gradient(180deg, #ffd56a 0%, var(--orange) 45%, var(--pink) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 0; margin-left: .06em; filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)); }
   .subtitle { font-weight: 800; font-size: clamp(18px, 2.2vw, 26px); letter-spacing: .5px; text-transform: uppercase; }
@@ -145,14 +149,14 @@
       <a href="https://github.com/mrhouse223/clanker-theft-auto" rel="noopener">GitHub</a>
     </nav>
     <div class="spacer"></div>
-    <a class="pill cyan" href="play.html">Play CTA I</a>
+    <a class="pill cyan" href="play.html"><span class="dot"></span>Play the beta</a>
   </div>
 </header>
 
 <section class="hero" id="featured">
   <div class="bg"></div><div class="art"></div><div class="shade"></div>
   <div class="wrap">
-    <div class="eyebrow">Out now · free in your browser</div>
+    <div class="eyebrow"><span class="live-dot"></span>Beta live · free in your browser</div>
     <h1 class="title">CTA<span class="num">I</span></h1>
     <div class="subtitle">Clanker Theft Auto I</div>
     <p class="release">Starring <b>T-01 Tommy</b>, a red-and-gold Unitree R1 in a CRIME beanie. Seven turfs across <b>Massachusetts and New Hampshire</b>, seven robot sets, and <b>Luclanka</b>, the robo girlfriend who follows him everywhere. Take the blocks. Buy her things. Keep the radio loud.</p>
@@ -161,7 +165,7 @@
       <a class="pill ghost" href="#screens">Screens</a>
       <a class="pill ghost" href="#newswire">Newswire</a>
     </div>
-    <div class="platforms"><span>Desktop</span><span>Phone</span><span>No install</span><span>No account</span></div>
+    <div class="platforms"><span>Desktop</span><span>Phone · landscape</span><span>No install</span><span>No account</span><span>Open beta</span></div>
   </div>
 </section>
 
@@ -169,11 +173,11 @@
   <div class="wrap">
     <div class="sec-head"><h2>Games</h2><a href="play.html">Play CTA I →</a></div>
     <div class="games">
-      <a class="game big" href="play.html"><img src="assets/cover.webp" alt="Clanker Theft Auto I cover art"><span class="tag">Out now</span><div class="cap"><h3>Clanker Theft Auto I</h3><p>Turf wars, homies, lowriders, Eazy-E on the radio, and a girlfriend with a shopping list. Massachusetts and New Hampshire, robot style.</p></div></a>
+      <a class="game big" href="play.html"><img src="assets/cover.webp" alt="Clanker Theft Auto I cover art"><span class="tag live">Beta live</span><div class="cap"><h3>Clanker Theft Auto I</h3><p>Turf wars, homies, lowriders, Eazy-E on the radio, and a girlfriend with a shopping list. Massachusetts and New Hampshire, robot style.</p></div></a>
       <a class="game" href="play.html"><img src="assets/shots/mission.jpg" alt="Mission title card"><span class="tag">Free update</span><div class="cap"><h3>Luclanka's Errands</h3><p>Retail Therapy, Mani-Pedi, Open House, the Baby Shower, Bottomless Brunch, The Ex.</p></div></a>
       <div class="game soon"><div><span class="tag soon">In development</span><h3 style="margin-top:34px">CTA: South Boston</h3><p>The real neighborhood, block by block, from Broadway to Castle Island. Built from open map data.</p></div></div>
-      <a class="game" href="play.html"><img src="assets/shots/court.jpg" alt="Basketball court by the water"><span class="tag">Out now</span><div class="cap"><h3>Seven Turfs</h3><p>Southie, Cambridge, Salem, Worcester, Manchester, Portsmouth, Mount Washington.</p></div></a>
-      <a class="game" href="play.html"><img src="assets/shots/wheel.jpg" alt="Weapon wheel"><span class="tag">Out now</span><div class="cap"><h3>Street Arsenal</h3><p>Fists to rail rifles, grenades to rockets. Slow-mo wheel.</p></div></a>
+      <a class="game" href="play.html"><img src="assets/shots/court.jpg" alt="Basketball court by the water"><span class="tag live">Beta live</span><div class="cap"><h3>Seven Turfs</h3><p>Southie, Cambridge, Salem, Worcester, Manchester, Portsmouth, Mount Washington.</p></div></a>
+      <a class="game" href="play.html"><img src="assets/shots/wheel.jpg" alt="Weapon wheel"><span class="tag live">Beta live</span><div class="cap"><h3>Street Arsenal</h3><p>Fists to rail rifles, grenades to rockets. Slow-mo wheel.</p></div></a>
     </div>
   </div>
 </section>
@@ -203,7 +207,7 @@
   <div class="wrap">
     <div class="sec-head"><h2>Newswire</h2><a href="https://github.com/mrhouse223/clanker-theft-auto/commits/main" rel="noopener">All updates →</a></div>
     <div class="news">
-      <article class="post"><img src="assets/cover.webp" alt=""><div class="body"><div class="kicker">Release</div><h3>Clanker Theft Auto I is out now, free in your browser</h3><p>Seven turfs, seven robot gangs, one red-and-gold R1. Desktop and phone, no install, no account.</p><time>December 2026</time></div></article>
+      <article class="post"><img src="assets/cover.webp" alt=""><div class="body"><div class="kicker">Beta</div><h3>Clanker Theft Auto I is live in open beta</h3><p>Seven turfs, seven robot gangs, one red-and-gold R1. Desktop and phone (landscape, always), no install, no account. Things will break; tell us.</p><time>December 2026</time></div></article>
       <article class="post"><img src="assets/shots/mission.jpg" alt=""><div class="body"><div class="kicker">Update</div><h3>Meet Luclanka: the simp update</h3><p>Tommy has a girlfriend now. She follows him everywhere, rides shotgun, and her six errands replace the Pager jobs: shopping, a mani-pedi, an open house, a baby shower, brunch, and her ex. Respect is now LUV.</p><time>December 2026</time></div></article>
       <article class="post"><img src="assets/shots/night.jpg" alt=""><div class="body"><div class="kicker">Update</div><h3>Turf wars, homies and real music</h3><p>Block-by-block gang wars, recruitable crew who do drive-bys, lowriders, motorcycles, a weapon wheel, and Ruthless Radio playing Eazy-E.</p><time>December 2026</time></div></article>
       <article class="post"><img src="assets/shots/court.jpg" alt=""><div class="body"><div class="kicker">In development</div><h3>Next up: the real South Boston</h3><p>The street grid, 6,600 buildings, the harbor and Castle Island, built from OpenStreetMap data. The map pipeline is done; the engine work is next.</p><time>In progress</time></div></article>

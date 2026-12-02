@@ -1,6 +1,6 @@
 # Clanker Theft Auto
 
-**Play it:** https://cockstargames.io (Cockstar Games site) · https://cockstargames.io/play.html (straight into the game). Mirror: https://mrhouse223.github.io/clanker-theft-auto/
+**Play it (open beta):** https://cockstargames.io (Cockstar Games site) · https://cockstargames.io/play.html (straight into the game). Mirror: https://mrhouse223.github.io/clanker-theft-auto/
 
 A 3D, third-person robot crime sandbox in the browser. You're **T-01 Tommy**, a red-and-gold Unitree R1 from Compton Dynamics in a CRIME beanie, and you are a simp. Your robo girlfriend **Luclanka** follows you everywhere across Massachusetts and New Hampshire, and her errands are the missions: you pay for everything and earn LUV. The robot-gang turf wars, guns, fists, grenades and stolen cars are still there for the time in between.
 
@@ -12,7 +12,7 @@ Plain HTML/JS, no build step. Three.js loads from a CDN. Serve the folder:
 python3 -m http.server 8765
 ```
 
-Open http://localhost:8765 for the landing page or http://localhost:8765/play.html for the game. For a phone, join the same Wi-Fi and open `http://<your-mac's-LAN-IP>:8765`; "Add to Home Screen" runs it fullscreen. Append `?2d` to the URL for the original top-down 2D renderer (also the automatic fallback when WebGL is unavailable).
+Open http://localhost:8765 for the landing page or http://localhost:8765/play.html for the game. For a phone, join the same Wi-Fi and open `http://<your-mac's-LAN-IP>:8765`; "Add to Home Screen" runs it fullscreen. Phones always play in landscape: Play requests fullscreen and an orientation lock where the browser allows it (Android), and in portrait the whole page is rotated 90° so the game is horizontal regardless (iOS). Append `?2d` to the URL for the original top-down 2D renderer (also the automatic fallback when WebGL is unavailable).
 
 ## What's in it
 
@@ -33,6 +33,7 @@ Open http://localhost:8765 for the landing page or http://localhost:8765/play.ht
 - **Vices:** beer and liquor heal and buff punches but make you wobbly; cigarettes steady your aim; weed heals over time and burns off heat faster.
 - **World & lighting:** gradient sky dome with sun, moon and stars, day/night cycle with lit windows, street-lamp and neon bloom, colored neon lights, flashing cruiser lights, lightning in rainstorms, wet-road sheen, ACES tone mapping; rain and snow, 8 hidden golden bolts per turf, procedural G-funk soundtrack.
 - **Motion:** articulated walk cycles, head tracking, dash squash and FOV punch, car body roll/pitch and steering wheels, drift smoke, exhaust, speed lines, 3D shockwave rings, hit markers, death falls.
+- **Camera:** third-person orbit that tracks the mouse 1:1 (no smoothing on the orbit, only on the follow point and wall pull-in); mouse sensitivity in Pause.
 - Progress (cash, weapons, upgrades, vices, bolts, liberated turfs) saves in the browser.
 
 ## Real South Boston (in progress)

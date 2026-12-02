@@ -745,7 +745,7 @@ window.Render3D = function (api) {
   let SWp = 1, SHp = 1;
   function resize(w, h) { SWp = w; SHp = h; renderer.setSize(w, h, true); camera.aspect = w / h; camera.updateProjectionMatrix(); const s = h / 2 / Math.tan((camera.fov * Math.PI) / 360); ptsN.material.uniforms.scale.value = ptsA.material.uniforms.scale.value = s * renderer.getPixelRatio(); }
   const cpos = new THREE.Vector3(), clook = new THREE.Vector3(), v3 = new THREE.Vector3();
-  let camInit = false;
+  let camInit = false, sKk = 1, sTx = 0, sTy = 0, sInit = false, sCar = 0;
   function placeCamera(dt) {
     const c = G.cam;
     let tx, ty, desired, look;
@@ -754,20 +754,26 @@ window.Render3D = function (api) {
       desired = v3.set(tx + Math.cos(a) * 520, 380, ty + Math.sin(a) * 520).clone(); look = new THREE.Vector3(tx, 40, ty);
     } else {
       const P = G.player, car = G.inCar;
-      tx = P.x; ty = P.y;
+      // Only the follow point and the wall pull-in are smoothed; the orbit itself tracks yaw/pitch 1:1 so the mouse feels instant.
+      if (!sInit || (P.x - sTx) ** 2 + (P.y - sTy) ** 2 > 400 * 400) { sTx = P.x; sTy = P.y; sKk = 1; sCar = car ? 1 : 0; sInit = true; }   // first frame or teleport (respawn, new zone): snap
+      const kf = 1 - Math.exp(-(car ? 14 : 40) * dt); sTx += (P.x - sTx) * kf; sTy += (P.y - sTy) * kf;
+      tx = sTx; ty = sTy;
       const yaw = c.yaw, pitch = c.pitch;
-      const dist = car ? 260 : 205, height = car ? 80 : 92, side = car ? 0 : 30;
+      sCar += ((car ? 1 : 0) - sCar) * (1 - Math.exp(-8 * dt));                                   // ease the on-foot <-> car framing
+      const dist = 205 + 55 * sCar, height = 92 - 12 * sCar, side = 30 * (1 - sCar);
       const fx = Math.cos(yaw), fy = Math.sin(yaw), rx = -fy, ry = fx;
       let cx = tx - fx * dist * Math.cos(pitch) + rx * side, cy = ty - fy * dist * Math.cos(pitch) + ry * side;
       const t = api.rayWalls(tx + rx * side * 0.5, ty + ry * side * 0.5, cx, cy);
       let kk = 1;
-      if (t < 1) { kk = Math.max(0.22, t - 0.08); cx = tx + rx * side * 0.5 + (cx - tx - rx * side * 0.5) * kk; cy = ty + ry * side * 0.5 + (cy - ty - ry * side * 0.5) * kk; }
+      if (t < 1) kk = Math.max(0.22, t - 0.08);
+      sKk += (kk - sKk) * (1 - Math.exp(-(kk < sKk ? 45 : 7) * dt)); kk = sKk;   // snap in when a wall appears, ease back out
+      if (kk < 0.999) { cx = tx + rx * side * 0.5 + (cx - tx - rx * side * 0.5) * kk; cy = ty + ry * side * 0.5 + (cy - ty - ry * side * 0.5) * kk; }
       const ch = 62 + (height - 62 + dist * Math.sin(pitch) * 1.1) * kk;
       desired = new THREE.Vector3(cx, ch, cy);
-      look = new THREE.Vector3(tx + fx * 90 + rx * side * 0.6, (car ? 34 : 58) - pitch * 30, ty + fy * 90 + ry * side * 0.6);
+      look = new THREE.Vector3(tx + fx * 90 + rx * side * 0.6, (58 - 24 * sCar) - pitch * 30, ty + fy * 90 + ry * side * 0.6);
     }
     if (!camInit || G.attract) { cpos.lerp(desired, camInit ? 1 - Math.exp(-2 * dt) : 1); clook.lerp(look, camInit ? 1 - Math.exp(-2 * dt) : 1); camInit = true; }
-    else { cpos.lerp(desired, 1 - Math.exp(-(G.inCar ? 10 : 22) * dt)); clook.lerp(look, 1 - Math.exp(-(G.inCar ? 12 : 28) * dt)); }
+    else { cpos.copy(desired); clook.copy(look); }
     camera.position.copy(cpos);
     if (c.shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * c.shake, (Math.random() - 0.5) * c.shake, (Math.random() - 0.5) * c.shake));
     const drunk = Math.min(1, (G.buffs.drunk || 0) / 35);
