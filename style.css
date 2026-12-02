@@ -83,6 +83,19 @@ body.touch #tb-tray { bottom: 88px; }
 body.touch #toast { font-size: 12px; padding: 6px 12px; max-width: 46%; bottom: calc(110px + var(--safe-b)); }
 body.touch #clock, body.touch #buffs, body.touch #combo { display: none; }
 body.touch #tb-shop { font-size: 14px; padding: 7px 14px; border-width: 2px; bottom: calc(18px + var(--safe-b)); }
+#story { position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(5,5,8,.42); pointer-events: auto; }
+#story.hidden { display: none !important; }
+body.story-open #hud-top, body.story-open #tb-shop, body.story-open #hint, body.story-open #toast, body.story-open #touch-buttons, body.story-open #yt-pill { visibility: hidden; }
+#story .st-card { width: min(560px, 92%); padding: 20px 22px 16px; border-radius: 14px; border: 2px solid var(--gold); background: linear-gradient(180deg, rgba(14,12,16,.97), rgba(10,9,12,.95)); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+#story .st-card.pop { animation: stPop .22s ease-out; } @keyframes stPop { from { transform: translateY(10px) scale(.97); opacity: 0; } }
+#st-kicker { font: 800 11px Rubik, sans-serif; letter-spacing: 2px; color: rgba(255,255,255,.55); text-transform: uppercase; }
+#st-title { margin: 6px 0 8px; font: 400 clamp(26px, 4vw, 40px) var(--gothic); color: var(--gold); line-height: 1.05; text-shadow: 2px 2px 0 #000; }
+#st-text { margin: 0; font: 500 16px/1.5 Rubik, sans-serif; color: #f2efe8; }
+#story .st-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+#st-count { font: 600 12px Rubik, sans-serif; color: rgba(255,255,255,.45); }
+#st-next { padding: 10px 22px; border-radius: 8px; border: 0; background: var(--gold); color: #111; font: 800 15px Rubik, sans-serif; letter-spacing: .5px; cursor: pointer; }
+#st-next:active { transform: scale(.96); }
+body.touch #story .st-card { width: min(470px, 80%); padding: 14px 16px 12px; } body.touch #st-title { font-size: 24px; } body.touch #st-text { font-size: 13.5px; } body.touch #st-next { padding: 9px 18px; font-size: 14px; }
 #bounty { display: none; margin-top: 6px; font: 400 15px var(--tag); color: #ffb000; text-shadow: 2px 2px 0 #000; }
 #boss-wrap { display: none; margin-top: 8px; }
 #boss-name { font: 400 22px var(--gothic); color: var(--gold); text-shadow: 2px 2px 0 #000; }

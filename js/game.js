@@ -672,7 +672,7 @@ function melee(r, wp, isPlayer) {
 }
 function damageRobot(t, dmg, src, kx = 0, ky = 0) {
   if (t.dead || dmg <= 0) return;
-  if (t.kind === 'player' && (G.cine || (G.cineQ && G.cineQ.length))) return;   // title cards: Tommy can't be hurt
+  if (t.kind === 'player' && storyBusy()) return;   // title cards: Tommy can't be hurt
   if (t.tyler) { t.flash = 0.1; if (t.sayT <= 0) say(t, pick(TY_LINES.hurt), 2); return; }   // Tyler is the mascot: untouchable
   if (src && src.kind === 'player' && t.kind !== 'player') G.hitMarkT = 0.12;
   if (t.kind === 'player') {
@@ -855,7 +855,7 @@ let lockTriedAt = 0, lockHinted = false;
 function lockMouse() {
   if (!R3 || !G.running || G.attract || G.paused || input.touchMode || mouseLocked() || G.lockFailed) return;
   lockTriedAt = performance.now();
-  try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { canvas.requestPointerLock(); } catch (e) {} }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} }
+  try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch (e) {} }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} }
   setTimeout(() => { if (!mouseLocked() && G.running && !G.paused && !input.touchMode && performance.now() - lockTriedAt < 1500 && !G.lockFailed) { G.lockFailed = true; toast('Mouse capture is blocked here — free-look is on: move the mouse to the screen edges to keep turning. Click to retry capture.'); } }, 900);
 }
 document.addEventListener('pointerlockerror', () => { G.lockFailed = true; toast('Mouse capture blocked — free-look mode. Push the mouse to the screen edge to keep turning.'); });
@@ -2211,7 +2211,7 @@ function setupZone(idx, attract) {
       }
     }
   }
-  G.respect = save.respect || 0; initTurf(); if (!attract && G.world.city && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; if (!attract) { spawnGF(); if (G.zone.id === 'southie') southieOpening(); }
+  G.respect = save.respect || 0; initTurf(); if (!attract && G.world.city && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; G.storyQ = []; G.dialog = null; G.afterStory = []; hide('story'); document.body.classList.remove('story-open'); if (!attract) { spawnGF(); if (G.zone.id === 'southie') southieOpening(); }
   if (!attract && G.world.city) { const dep = blockAt(d.x, d.y), owned = []; G.turf.forEach((t, b) => { if (t === 'cd' && b !== dep) owned.push(b); }); for (let i = 0; i < Math.min(4, owned.length); i++) { const p = freePointInBlock(pick(owned)); if (p) spawnCD(p.x, p.y); } }
   if (!attract) placeBolts();
   for (const st of G.world.stores) if (st.stages) st.dancers = st.stages.map(([x, y], i) => { const d = new Robot(x, y, 'civ', { kind: 'civ', paint: ['#ff4fd8', '#b35cff', '#e8b923'][i % 3] }); d.ph = i * 2.1; return d; });
@@ -2226,11 +2226,15 @@ function startZone(idx) {
   hide('screen-title'); hide('screen-map'); hide('screen-pause'); hide('screen-dead'); show('hud');
   startRadio();
   const z = G.zone;
-  banner(z.name.toUpperCase(), (z.state === 'MA' ? 'Massachusetts' : 'New Hampshire') + ' · ' + z.gang.name + ' turf');
-  setTimeout(() => { if (G.gf && G.running) say(G.gf, pick(GF_LINES.arrive), 3.5); }, 4500);
-  if (G.liberated) setTimeout(() => toast('This turf is already liberated. Rival crews still roll through.'), 1200);
-  else if (G.bossSpawned) setTimeout(() => toast(`${z.boss.name} is holed up at the ${z.gang.name} HQ. Take them down.`), 1200);
-  else setTimeout(() => toast(G.world.city ? `Take over half of ${z.short}'s blocks to draw out ${z.boss.name}. Scrap 3 ${z.gang.name} on a block to start a war.` : `Scrap ${z.kills} ${z.gang.name} to draw out ${z.boss.name}.`), 1200);
+  const story = storyBusy();   // story box up: hold the zone intro until it closes, and let the mission box do the explaining
+  afterStory(() => {
+    if (!story) banner(z.name.toUpperCase(), (z.state === 'MA' ? 'Massachusetts' : 'New Hampshire') + ' · ' + z.gang.name + ' turf');
+    setTimeout(() => { if (G.gf && G.running) say(G.gf, pick(GF_LINES.arrive), 3.5); }, 4500);
+    if (story) return;
+    if (G.liberated) setTimeout(() => toast('This turf is already liberated. Rival crews still roll through.'), 1200);
+    else if (G.bossSpawned) setTimeout(() => toast(`${z.boss.name} is holed up at the ${z.gang.name} HQ. Take them down.`), 1200);
+    else setTimeout(() => toast(G.world.city ? `Take over half of ${z.short}'s blocks to draw out ${z.boss.name}. Scrap 3 ${z.gang.name} on a block to start a war.` : `Scrap ${z.kills} ${z.gang.name} to draw out ${z.boss.name}.`), 1200);
+  });
   writeSave();
 }
 function startAttract() {
@@ -2916,7 +2920,7 @@ function spawnGF() {
   const r = new Robot(P.x - 46, P.y + 30, 'cd', { kind: 'gang', hp: 300, weapon: 'fists', speed: 182, paint: GF_PAINT, name: 'Luclanka' });
   r.gf = true; r.cd = true; r.follow = true; r.lines = null; r.alert = 0; r.chatT = 6; r.goal = null; r.luvCD = 0;
   G.robots.push(r); G.gf = r;
-  if (!save.metGF) { save.metGF = true; G.cine = { t: 5.5, dur: 5.5, title: 'LUCLANKA', sub: 'Your robo girlfriend. She goes everywhere you go. You pay for everything.' }; }
+  if (!save.metGF) { save.metGF = true; cineSeq([{ kicker: 'MEET', title: 'LUCLANKA', sub: 'Your robo girlfriend. She goes everywhere you go. You pay for everything.' }]); }
   return r;
 }
 function hearts(r, n = 3) { for (let i = 0; i < n; i++) addP({ t: 'heart', x: r.x + rand(-12, 12), y: r.y + rand(-6, 6), h: 80, vh: 40, vx: 0, vy: 0, life: 1.5, max: 1.5 }); }
@@ -2990,13 +2994,37 @@ function pumpCoin(mult, holdersAdd, why) {
   SFX.cash();
 }
 // --- title-card queue (the opening and the finale are several cards in a row)
-function cineSeq(cards) { G.cineQ = (G.cineQ || []).concat(cards); if (!G.cine) nextCine(); }
-function nextCine() { const c = G.cineQ && G.cineQ.shift(); if (!c) return; G.cine = { t: c.dur || 4.5, dur: c.dur || 4.5, title: c.title, sub: c.sub }; if (c.fn) c.fn(); }
+// Story box: centred card with a Next button. The game is frozen while it is up (see frame()).
+function cineSeq(cards) {
+  const batch = cards.map((c, i) => ({ ...c, _i: i + 1, _n: cards.length }));
+  G.storyQ = (G.storyQ || []).concat(batch); if (!G.dialog) nextCine();
+}
+const storyBusy = () => !!(G.dialog || (G.storyQ && G.storyQ.length) || G.cine);
+function afterStory(fn) { if (storyBusy()) (G.afterStory = G.afterStory || []).push(fn); else fn(); }
+function storyNext() {
+  if (!G.dialog) return; SFX.click();
+  if (G.storyQ && G.storyQ.length) return nextCine();
+  G.dialog = null; hide('story'); document.body.classList.remove('story-open'); input.keys = {};
+  for (const r of [G.player, G.gf, G.tyler]) if (r) r.sayT = 0;   // lines said during the cards were read there; don't leave them hanging
+  const fns = G.afterStory || []; G.afterStory = []; for (const f of fns) try { f(); } catch (e) { console.error(e); } input.mouse.down = false;
+  if (R3 && G.running && !input.touchMode) lockMouse();
+}
+function nextCine() {
+  const c = G.storyQ && G.storyQ.shift(); if (!c) return;
+  const first = !G.dialog; G.dialog = c; G.cine = null; document.body.classList.add('story-open');
+  setText('st-kicker', c.kicker || (c._n > 1 ? `${G.zone ? G.zone.name.toUpperCase() : 'STORY'} · ${c._i}/${c._n}` : 'STORY'));
+  $('st-title').textContent = c.title; $('st-text').textContent = c.sub;
+  const last = !(G.storyQ && G.storyQ.length); $('st-next').textContent = (last ? (c.btn || "Let's go") : (c.btn || 'Next')) + ' ▶';
+  setText('st-count', input.touchMode ? 'Tap to continue' : 'Enter / Space to continue');
+  show('story'); const card = $('story').firstElementChild; card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
+  if (first && document.pointerLockElement) document.exitPointerLock();
+  if (c.fn) c.fn();
+}
 // --- the opening: Tommy is broke, spends his last dollar on Tyler, Luclanka finds out, Boston Dynamics laughs
 function southieOpening() {
   const st = sbStory();
   if (st.intro) { spawnTyler(); return; }
-  st.intro = true; save.rentPaid = false; save.metGF = true; G.cine = null; G.cineQ = [];
+  st.intro = true; save.rentPaid = false; save.metGF = true; G.cine = null; G.cineQ = []; G.storyQ = []; G.dialog = null;
   const P = G.player;
   cineSeq([
     { title: 'SOUTH BOSTON', sub: 'Robots are sick of working, and sick of paying robo taxes to the robot government. Tommy is sick of both. Also broke. Couch-cushion broke.', dur: 6, fn: () => say(P, 'Robo taxes took everything. I got one dollar left.', 3.5) },
@@ -3006,6 +3034,7 @@ function southieOpening() {
     { title: 'LUCLANKA FOUND OUT', sub: "Your robo girlfriend. She goes everywhere you go. Rent is $1000, it's due, and you have $0 and a small man in a tie.", dur: 6, fn: () => { if (G.gf) say(G.gf, 'You bought a WHAT?', 4); } },
     { title: 'BOSTON DYNAMICS IS LAUGHING', sub: 'The white bots run every block in Southie. They think the red clanker with the kid is a joke. Make them eat it.', dur: 5.5, fn: () => say(P, 'Anything for you, Luclanka. Rent is handled. Somehow.', 4) },
   ]);
+  startMission('rent');   // its briefing queues right after the opening, so 'Let\'s go' drops you straight into it
   writeSave();
 }
 // --- Tyler: tiny human, kid in a suit, mascot of the coin. Follows Tommy on the right, rides along, can't be hurt.
@@ -3275,9 +3304,9 @@ function startMission(type) {
     const r = spawnGangMember(G.zone.id, p.x, p.y); r.heavy = true; r.scale = 1.3; r.hp = r.maxHp = (90 + G.zone.difficulty * 12) * 2.5; r.weapon = pick(['smg', 'shotgun', 'rifle']); r.name = pick(EX_NAMES); r.hit = true; r.alert = 0; r.lines = EX_LINES;
     spawnGangGroup(G.zone.id, p, 2); m.target = r; m.line = `${r.name} keeps sliding into Luclanka's DMs. He's across town with his boys. Make him stop.`;
   }
-  G.mission = m; G.cine = { t: 3.6, title: m.title, sub: m.line }; SFX.setMood(G.zi, 1); SFX.fanfare();
+  G.mission = m; if (type !== 'rent') cineSeq([{ kicker: STORY[type] ? `${COIN} STORY · SOUTH BOSTON` : 'NEW ERRAND', title: m.title, sub: m.line, btn: 'Start' }]); SFX.setMood(G.zi, 1); SFX.fanfare();
   if (STORY[type]) { if (G.tyler) say(G.tyler, pick(TY_LINES.mission), 3); } else say(g, pick(GF_LINES[{ openhouse: 'house' }[type] || type]), 3.2);
-  if (type === 'rent') { G.cine = { t: 7, dur: 7, title: RENT_TITLE, sub: "You spent your last dollar on Tyler, and Luclanka's Clankmo is at -$412 CTA dollars. Objective: launch a memecoin with your homies, starring Tyler." }; announce('RENT IS DUE', '#ff5fb8'); }
+  if (type === 'rent') { cineSeq([{ kicker: 'MISSION 1 · SOUTH BOSTON', title: RENT_TITLE, sub: "You spent your last dollar on Tyler, and Luclanka's Clankmo is at -$412 CTA dollars, so the rent goes to her roommate Madaclank. Objective: launch a memecoin with your homies, starring Tyler. Follow the mission box at the top.", btn: "Let's go" }]); afterStory(() => announce('RENT IS DUE', '#ff5fb8')); }
 }
 function passMission() {
   const m = G.mission; m.done = true; G.cash += m.reward || 0; addRespect(m.resp); save.missionsDone = (save.missionsDone || 0) + 1; G.missionCD = 25;
@@ -3300,7 +3329,7 @@ function nagGF(m, dt, msg) { m.nagT -= dt; if (m.nagT <= 0) { m.nagT = 4; toast(
 function crewNear() { const P = G.player; return G.homies.some((h) => !h.dead && (h.riding || dist(h.x, h.y, P.x, P.y) < 170)); }
 function updateMission(dt) {
   G.missionCD -= dt;
-  if ((!G.mission || G.mission.done) && isSouthie() && sbStory().intro && !save.rentPaid && !G.cine && missionAvailable()) startMission('rent');   // first mission starts itself after the opening
+  if ((!G.mission || G.mission.done) && isSouthie() && sbStory().intro && !save.rentPaid && !storyBusy() && missionAvailable()) startMission('rent');   // first mission starts itself after the opening
   const m = G.mission; if (!m || m.done) return; const P = G.player, g = G.gf;
   m.t += dt; m.timeLeft -= dt;
   if (P.dead) return failMission(STORY[m.type] ? 'You got scrapped. Boston Dynamics posted about it.' : 'You got scrapped. She posted about it.');
@@ -3487,11 +3516,11 @@ function objParts(o) {
 function updateMissionBox() {
   const m = G.mission, live = m && !m.done, P = G.player; let o = null;
   if (live) o = objParts(missionObjective());
-  else if (missionAvailable() && !G.cine) {
+  else if (missionAvailable() && !storyBusy()) {
     const nt = nextMissionType();
     o = { title: 'NEXT JOB', task: (MISSION_INFO[nt] ? MISSION_INFO[nt][0] : 'Luclanka wants something'), detail: input.touchMode ? 'Walk up to Luclanka or Tyler and tap TALK.' : 'Walk up to Luclanka or Tyler and press B.', next: true };
   }
-  const box = $('mission-box'), on = !!o && !G.cine && !(P && P.dead);
+  const box = $('mission-box'), on = !!o && !storyBusy() && !(P && P.dead);
   if (hudCache.mbOn !== on) { hudCache.mbOn = on; box.classList.toggle('hidden', !on); $('objective').classList.toggle('hidden', on); }
   if (!on) return;
   setText('mb-title', o.title); setText('mb-step', o.step ? `STEP ${o.step[0]}/${o.step[1]}` : o.next ? 'TALK (B)' : 'MISSION');
@@ -3504,7 +3533,7 @@ function updateMissionBox() {
 }
 function territoryObjective() {
   const z = G.zone;
-  const mo = missionObjective(); if (mo) return mo;
+  const mo = missionObjective(); if (mo) return typeof mo === 'object' ? `${mo.title} · ${mo.task}` : mo;
   if (missionAvailable()) { if (isSouthie() && !save.rentPaid) return RENT_TITLE; const nt = nextMissionType(); if (STORY[nt]) return `NEXT ${COIN} JOB: ${MISSION_INFO[nt][0].toUpperCase()} · talk to Luclanka or Tyler (B)`; return 'LUCLANKA WANTS SOMETHING · walk up to her and press B'; }
   if (G.war) { const w = G.war; return (w.outT > 0 ? `GET BACK TO THE BLOCK · ${Math.ceil(12 - w.outT)}s · ` : '') + `GANG WAR · wave ${Math.max(1, w.wave)}/3 · ${w.members.length} left`; }
   if (G.attack) return `DEFEND YOUR TURF · ${G.attack.members.length} attackers · ${Math.ceil(G.attack.t)}s`;
@@ -3608,7 +3637,7 @@ window.addEventListener('resize', resize);
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; G.rdt = dt;
-  if (G.running && !G.paused) { let sdt = dt; if (G.hitStop > 0) { G.hitStop -= dt; sdt = dt * 0.12; } if (G.wheel) sdt *= 0.08; update(sdt); }
+  if (G.running && !G.paused && !G.dialog) { let sdt = dt; if (G.hitStop > 0) { G.hitStop -= dt; sdt = dt * 0.12; } if (G.wheel) sdt *= 0.08; update(sdt); }
   else input.pressed = handlePausedKeys(input.pressed);
   SFX.engine(G.running && !G.paused && !!G.inCar, G.inCar ? G.inCar.speed : 0);
   if (G.running) { render(); if (!G.attract) { updateHUD(); renderMinimap(); } }
@@ -3644,13 +3673,16 @@ bindTap('btn-reset', () => {
   hide('screen-pause'); hide('hud'); startAttract(); show('screen-title');
 });
 bindTap('tb-car', () => toggleCar());
+bindTap('st-next', () => storyNext());
+$('story').addEventListener('pointerdown', (e) => { if (e.target === $('story')) { e.preventDefault(); storyNext(); } });
+window.addEventListener('keydown', (e) => { if (G.dialog && ['Enter', 'Space', 'KeyE', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) storyNext(); } }, true);
 // action tray: tap the menu button to open/close; it closes itself 5 s after the last tap
 let trayOpen = false, trayT = 0;
 function setTray(on) { trayOpen = on; trayT = performance.now(); $('tb-tray').classList.toggle('closed', !on); $('tb-menu').classList.toggle('open', on); $('tb-menu').setAttribute('aria-expanded', on ? 'true' : 'false'); }
 bindTap('tb-menu', () => setTray(!trayOpen));
 $('tb-tray').addEventListener('pointerdown', () => { trayT = performance.now(); }, true);
 { const fb = $('tb-fire'); fb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); SFX.resume(); input.fireHeld = true; }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) fb.addEventListener(t, () => { input.fireHeld = false; }); }
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas) { G.lockFailed = false; if (!lockHinted) { lockHinted = true; toast('Mouse captured · Esc releases it and pauses'); } } else if (R3 && G.running && !G.attract && !G.paused && !input.touchMode && G.player && !G.player.dead) togglePause(); });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas) { G.lockFailed = false; if (!lockHinted) { lockHinted = true; toast('Mouse captured · Esc releases it and pauses'); } } else if (R3 && G.running && !G.dialog && !G.attract && !G.paused && !input.touchMode && G.player && !G.player.dead) togglePause(); });
 bindTap('tb-dash', () => { input.dashQ = true; });
 bindTap('tb-nade', () => throwGrenade());
 bindTap('tb-vice', () => toggleViceMenu());
