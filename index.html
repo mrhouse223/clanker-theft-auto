@@ -38,10 +38,10 @@
 
   /* ---------- hero (featured title) ---------- */
   .hero { position: relative; min-height: 86vh; display: flex; align-items: flex-end; overflow: hidden; }
-  .hero .bg { position: absolute; inset: -40px; background: url('assets/cover.webp') center 30% / cover no-repeat; filter: blur(22px) saturate(1.2) brightness(.55); transform: scale(1.1); }
-  .hero .art { position: absolute; top: 0; right: 0; bottom: 0; width: 56%; background: url('assets/cover.webp') 50% 0 / 250% auto no-repeat; }
-  .hero .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--bg) 0%, rgba(11,11,12,.55) 22%, rgba(11,11,12,0) 50%), linear-gradient(180deg, rgba(11,11,12,.25) 0%, rgba(11,11,12,0) 30%, rgba(11,11,12,.75) 58%, var(--bg) 78%); }
-  .hero .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,11,12,.35) 0%, rgba(11,11,12,0) 30%, rgba(11,11,12,.3) 70%, var(--bg) 100%); }
+  .hero .bg { position: absolute; inset: -60px; background: url('assets/cover.webp') center 30% / cover no-repeat; filter: blur(28px) saturate(1.15) brightness(.42); transform: scale(1.15); }
+  .hero .art { position: absolute; top: 0; right: 0; bottom: 0; width: 60%; background: url('assets/cover.webp') 50% 0 / 250% auto no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.55) 18%, #000 42%); mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.55) 18%, #000 42%); }
+  .hero .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,11,12,.25) 0%, rgba(11,11,12,0) 28%, rgba(11,11,12,.55) 62%, var(--bg) 92%); }
+  .hero .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11,11,12,.55) 0%, rgba(11,11,12,.15) 55%, transparent 100%), linear-gradient(180deg, rgba(11,11,12,.35) 0%, rgba(11,11,12,0) 30%, rgba(11,11,12,.45) 72%, var(--bg) 100%); }
   .hero .wrap { position: relative; padding-bottom: 70px; padding-top: 120px; width: 100%; }
   .eyebrow { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--cyan); }
   .eyebrow::before { content: ''; width: 28px; height: 2px; background: var(--cyan); }
@@ -52,12 +52,12 @@
   .title { margin: 14px 0 6px; font: 400 clamp(72px, 13vw, 190px) 'Anton', Impact, sans-serif; line-height: .86; letter-spacing: 1px; transform: skewX(-6deg); transform-origin: left bottom; text-shadow: 0 10px 40px rgba(0,0,0,.6); }
   .title .num { color: transparent; background: linear-gradient(180deg, #ffd56a 0%, var(--orange) 45%, var(--pink) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 0; margin-left: .06em; filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)); }
   .subtitle { font-weight: 800; font-size: clamp(18px, 2.2vw, 26px); letter-spacing: .5px; text-transform: uppercase; }
-  .release { margin-top: 8px; font-weight: 600; font-size: 15px; color: var(--dim); max-width: 560px; line-height: 1.5; }
+  .release { margin-top: 10px; font-weight: 500; font-size: 15.5px; color: rgba(255,255,255,.74); max-width: 540px; line-height: 1.6; text-shadow: 0 1px 12px rgba(0,0,0,.6); }
   .release b { color: var(--ink); }
   .hero .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
   .hero .pill { padding: 14px 26px; font-size: 15px; }
   .platforms { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 22px; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--dim); }
-  .platforms span { padding: 5px 10px; border: 1px solid var(--line); border-radius: 4px; }
+  .platforms span { padding: 5px 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; background: rgba(0,0,0,.28); }
 
   /* ---------- sections ---------- */
   section { padding: 64px 0; }
@@ -68,7 +68,8 @@
   /* games grid */
   .games { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 14px; }
   .game { position: relative; display: block; border-radius: 10px; overflow: hidden; aspect-ratio: 16/10; background: #16161a; border: 1px solid var(--line); }
-  .game.big { grid-row: span 2; aspect-ratio: auto; min-height: 420px; }
+  .game.big { grid-row: span 2; aspect-ratio: auto; min-height: 0; }
+  .game.big img { position: absolute; inset: 0; }   /* the small cards set the row heights; the big one fills them */
   .game img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
   .game:hover img { transform: scale(1.04); }
   .game .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px; background: linear-gradient(180deg, transparent, rgba(0,0,0,.85)); }
@@ -89,13 +90,17 @@
   .post .kicker { font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--cyan); }
   .post h3 { margin: 8px 0 6px; font-size: 17px; font-weight: 800; line-height: 1.3; }
   .post p { margin: 0; color: var(--dim); font-size: 14px; line-height: 1.5; }
+  .post.feature { grid-column: span 2; display: grid; grid-template-columns: 1.15fr 1fr; }
+  .post.feature img { height: 100%; aspect-ratio: auto; min-height: 240px; }
+  .post.feature .body { display: flex; flex-direction: column; justify-content: center; padding: 24px 26px; }
+  .post.feature h3 { font-size: 22px; }
   .post time { display: block; margin-top: 12px; color: var(--dim); font-size: 12px; font-weight: 600; }
 
   /* feature band */
   .route-intro { color: var(--dim); max-width: 760px; line-height: 1.6; margin: -8px 0 20px; }
-  .ers { margin: 0 0 22px; padding: 18px 20px; border-radius: 12px; border: 1px solid rgba(124,252,138,.35); background: linear-gradient(135deg, rgba(124,252,138,.1), rgba(0,230,230,.05) 60%, transparent); max-width: 900px; }
+  .ers { margin: 0 0 22px; padding: 18px 20px; border-radius: 12px; border: 1px solid rgba(124,252,138,.35); background: linear-gradient(135deg, rgba(124,252,138,.1), rgba(0,230,230,.05) 60%, transparent); }
   .ers-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; } .ers-head b { font: 400 34px 'Anton', sans-serif; letter-spacing: 1px; color: #7CFC8A; } .ers-head span { font-weight: 800; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: var(--dim); }
-  .ers p { margin: 0 0 8px; line-height: 1.6; color: rgba(255,255,255,.82); } .ers p.fine { margin: 0; font-size: 12px; color: var(--dim); }
+  .ers p { margin: 0 0 8px; line-height: 1.6; color: rgba(255,255,255,.82); max-width: 980px; } .ers p.fine { margin: 0; font-size: 12px; color: var(--dim); }
   .route { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
   .route li { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 12px; background: #121216; border: 1px solid var(--line); opacity: .62; }
   .route li.live { opacity: 1; border-color: var(--cyan); background: linear-gradient(160deg, rgba(0,230,230,.12), #121216 60%); }
@@ -137,17 +142,40 @@
   @media (max-width: 980px) {
     .games { grid-template-columns: 1fr 1fr; } .game.big { grid-column: span 2; grid-row: auto; min-height: 320px; }
     .news, .screens { grid-template-columns: 1fr 1fr; }
+    .hero .art { width: 72%; }
+    .hero .art::after { background: linear-gradient(180deg, rgba(11,11,12,.2) 0%, rgba(11,11,12,0) 25%, rgba(11,11,12,.72) 52%, var(--bg) 78%); }
+    .logo { white-space: nowrap; }
     .band { grid-template-columns: 1fr; } .band .pic { min-height: 240px; order: -1; } .band .pic::after { background: linear-gradient(180deg, transparent 60%, #0f0f12 100%); }
     .studio { grid-template-columns: 1fr; text-align: center; justify-items: center; }
   }
+  @media (max-width: 900px) { .menu { display: none; } }
   @media (max-width: 640px) {
-    .menu { display: none; } .top .wrap { gap: 12px; padding: 0 16px; } .wrap { padding: 0 16px; }
-    .hero { min-height: 92vh; } .hero .wrap { padding-bottom: 40px; } .hero .art { width: 100%; background-size: 230% auto; background-position: 50% 0; } .hero .art::after { background: linear-gradient(180deg, rgba(11,11,12,.2) 0%, rgba(11,11,12,.1) 28%, rgba(11,11,12,.88) 48%, var(--bg) 100%); } .hero .shade { background: none; }
-    .title { font-size: clamp(64px, 24vw, 120px); }
-    .games, .news, .screens { grid-template-columns: 1fr; } .game.big { grid-column: auto; }
-    .band ul { grid-template-columns: 1fr; } .band .txt { padding: 26px; }
-    .pill { width: 100%; }
-    .hero .actions .pill { width: auto; flex: 1; }
+    .menu { display: none; } .top .wrap { gap: 10px; padding: 0 14px; height: 58px; } .wrap { padding: 0 16px; }
+    .logo { font-size: 15px; white-space: nowrap; gap: 9px; } .logo img { width: 32px; height: 32px; }
+    .top .pill.cyan { width: auto; padding: 8px 12px; font-size: 13px; } .top .pill.cyan .dot { margin-right: 6px; }
+    section { padding: 40px 0; }
+    .sec-head { flex-wrap: wrap; align-items: center; margin-bottom: 16px; } .sec-head h2 { font-size: 26px; } .sec-head a { white-space: nowrap; font-size: 12px; }
+    .hero { min-height: 0; display: block; }
+    .hero .wrap { padding-top: 82vw; padding-bottom: 30px; }
+    .hero .art { width: 100%; bottom: auto; height: 100vw; background-size: 230% auto; background-position: 50% 0; -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 55%, transparent 100%); }
+    .hero .art::after { background: linear-gradient(180deg, rgba(11,11,12,0) 0%, rgba(11,11,12,0) 50%, rgba(11,11,12,.7) 85%, var(--bg) 100%); }
+    .hero .bg { filter: blur(30px) saturate(1.1) brightness(.28); }
+    .hero .shade { background: linear-gradient(180deg, transparent 75%, var(--bg) 100%); }
+    .eyebrow { font-size: 10px; letter-spacing: 2px; gap: 8px; } .eyebrow::before { display: none; }
+    .title { font-size: clamp(64px, 24vw, 120px); margin-top: 8px; }
+    .release { font-size: 15px; }
+    .hero .actions { gap: 10px; margin-top: 20px; } .hero .pill { padding: 13px 16px; }
+    .hero .actions .pill.cyan { flex: 1 1 100%; } .hero .actions .pill.ghost { flex: 1; }
+    .platforms { gap: 8px; margin-top: 18px; font-size: 10.5px; letter-spacing: 1px; }
+    .games, .news { grid-template-columns: 1fr; } .game.big { grid-column: auto; min-height: 340px; }
+    .post.feature { grid-column: auto; display: block; } .post.feature img { height: auto; aspect-ratio: 16/9; min-height: 0; } .post.feature .body { padding: 16px 18px 18px; } .post.feature h3 { font-size: 18px; }
+    .screens { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .route { grid-template-columns: 1fr 1fr; gap: 8px; } .route li { padding: 12px; gap: 4px; } .route li.live, .route li:last-child { grid-column: span 2; }
+    .route .n { font-size: 22px; } .route b { font-size: 14px; } .route em { font-size: 10px; } .route p { font-size: 12.5px; margin: 4px 0 8px; } .route .st { font-size: 9.5px; padding: 3px 7px; }
+    .ers { padding: 16px; } .ers-head { flex-wrap: wrap; gap: 4px 10px; } .ers-head b { font-size: 28px; } .ers-head span { font-size: 11px; }
+    .band ul { grid-template-columns: 1fr; } .band .txt { padding: 24px; } .band h3 { font-size: 24px; }
+    .band .pill, .studio .pill { width: 100%; }
+    .studio { padding: 22px; gap: 16px; } .studio img { width: 84px; height: 84px; }
   }
 </style>
 </head>
@@ -181,7 +209,7 @@
       <a class="pill ghost" href="#screens">Screens</a>
       <a class="pill ghost" href="#newswire">Newswire</a>
     </div>
-    <div class="platforms"><span>Desktop</span><span>Phone · landscape</span><span>No install</span><span>No account</span><span>Open beta</span></div>
+    <div class="platforms"><span>Desktop</span><span>Phone · landscape</span><span>No install</span><span>Free account</span><span>Open beta</span></div>
   </div>
 </section>
 
@@ -227,7 +255,7 @@
         <h3>Be a simp. Take the city back on the side.</h3>
         <p>Luclanka is Tommy's robo girlfriend. She rides shotgun, hides behind him in a shootout, and has opinions about everything. Her errands are the missions: three boutiques on your card, 25 minutes of holding her purse at the nail salon, an open house you can't afford, her cousin Servonique's baby shower, brunch and a photo for the grid, and her ex who won't stop texting. Every one costs you cash and earns LUV. Meanwhile, every block belongs to Boston Dynamics and its white bots: scrap three on one block to start a war, hold it, and it turns Compton Dynamics red.</p>
         <ul>
-          <li>538-block turf map in the next city</li>
+          <li>Tyler, a tiny human in a suit, tags along</li>
           <li>LUV ranks from Situationship to Husband Material</li>
           <li>Homies who ride and do drive-bys</li>
           <li>Six errands with title cards, all on your card</li>
@@ -245,8 +273,8 @@
   <div class="wrap">
     <div class="sec-head"><h2>Newswire</h2><a href="https://github.com/mrhouse223/clanker-theft-auto/commits/main" rel="noopener">All updates →</a></div>
     <div class="news">
-      <article class="post"><img src="assets/shots/court.jpg" alt=""><div class="body"><div class="kicker">Story</div><h3>Robo taxes, a kid in a suit, and the ERS</h3><p>The new story: robots are sick of working and paying robo taxes. Tommy buys Tyler, launches $TYLER with the homies, pays Luclanka's rent, and the long game is the External Revenue Service, a human-powered company outside the robot government.</p><time>December 2026</time></div></article>
-      <article class="post"><img src="assets/cover.webp" alt=""><div class="body"><div class="kicker">Beta</div><h3>Clanker Theft Auto I is live in open beta</h3><p>Chapter 1, South Boston: red-and-gold Compton Dynamics vs white Boston Dynamics. Desktop and phone (landscape, always), no install, no account. Things will break; tell us.</p><time>December 2026</time></div></article>
+      <article class="post feature"><img src="assets/shots/court.jpg" alt=""><div class="body"><div class="kicker">Story</div><h3>Robo taxes, a kid in a suit, and the ERS</h3><p>The new story: robots are sick of working and paying robo taxes. Tommy buys Tyler, launches $TYLER with the homies, pays Luclanka's rent, and the long game is the External Revenue Service, a human-powered company outside the robot government.</p><time>December 2026</time></div></article>
+      <article class="post"><img src="assets/cover.webp" alt=""><div class="body"><div class="kicker">Beta</div><h3>Clanker Theft Auto I is live in open beta</h3><p>Chapter 1, South Boston: red-and-gold Compton Dynamics vs white Boston Dynamics. Desktop and phone (landscape, always), no install, free account. Things will break; tell us.</p><time>December 2026</time></div></article>
       <article class="post"><img src="assets/shots/mission.jpg" alt=""><div class="body"><div class="kicker">Update</div><h3>Meet Luclanka: the simp update</h3><p>Tommy has a girlfriend now. She follows him everywhere, rides shotgun, and her six errands replace the Pager jobs: shopping, a mani-pedi, an open house, a baby shower, brunch, and her ex. Respect is now LUV.</p><time>December 2026</time></div></article>
       <article class="post"><img src="assets/shots/night.jpg" alt=""><div class="body"><div class="kicker">Update</div><h3>Turf wars, homies and real music</h3><p>Block-by-block gang wars, recruitable crew who do drive-bys, lowriders, motorcycles, a weapon wheel, and Ruthless Radio playing Eazy-E.</p><time>December 2026</time></div></article>
       <article class="post"><img src="assets/shots/court.jpg" alt=""><div class="body"><div class="kicker">In development</div><h3>Next up: the real South Boston</h3><p>The street grid, 6,600 buildings, the harbor and Castle Island, built from OpenStreetMap data. The map pipeline is done; the engine work is next.</p><time>In progress</time></div></article>
@@ -280,7 +308,7 @@
   <div class="wrap">
     <div class="row">
       <a class="logo" href="./"><img src="assets/cockstar.webp" alt="">Cockstar Games</a>
-      <div class="links"><a href="#games">Games</a><a href="#newswire">Newswire</a><a href="#screens">Screens</a><a href="play.html">Play</a><a href="https://github.com/mrhouse223/clanker-theft-auto" rel="noopener">GitHub</a></div>
+      <div class="links"><a href="#games">Games</a><a href="#route">Route</a><a href="#newswire">Newswire</a><a href="#screens">Screens</a><a href="blog.html">Blog</a><a href="play.html">Play</a><a href="https://github.com/mrhouse223/clanker-theft-auto" rel="noopener">GitHub</a></div>
     </div>
     <div class="legal">© 2026 Cockstar Games. A fan-made parody project: not affiliated with or endorsed by Rockstar Games, Take-Two Interactive, Unitree, Boston Dynamics or Compton Dynamics. $TYLER and the ERS are fictional and exist only in the game; nothing here is a real cryptocurrency, company or investment. Grand Theft Auto is a trademark of its owner. South Boston map data © OpenStreetMap contributors, ODbL.</div>
   </div>
