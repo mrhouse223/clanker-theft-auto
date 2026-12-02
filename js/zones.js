@@ -3,8 +3,8 @@
 window.ZONES = [
   {
     id: 'southie', name: 'South Boston', short: 'Southie', state: 'MA', difficulty: 0, kills: 10,
-    blurb: 'Triple-deckers, the waterfront, and a crew of servo-heads who think they own Broadway.',
-    gang: { name: 'Southie Servos', color: '#36d07a' },
+    blurb: 'Triple-deckers, the waterfront, and a Boston Dynamics crew in factory white who think they own Broadway.',
+    gang: { name: 'Boston Dynamics', color: '#eef1f5' },
     boss: { name: 'Big Sully', hp: 520, weapon: 'shotgun' },
     reward: 'smg',
     water: { side: 'east', at: 2452 },
@@ -23,8 +23,8 @@ window.ZONES = [
   },
   {
     id: 'cambridge', name: 'Cambridge', short: 'Kendall Sq', state: 'MA', difficulty: 1, kills: 12,
-    blurb: 'Robotics labs, biotech glass, and the Kernel Panic crew running stolen firmware along the Charles.',
-    gang: { name: 'Kernel Panic', color: '#ff8a1f' },
+    blurb: 'Robotics labs, biotech glass, and the Boston Dynamics lab bots running stolen firmware along the Charles.',
+    gang: { name: 'Boston Dynamics', color: '#eef1f5' },
     boss: { name: 'Dr. Overclock', hp: 620, weapon: 'smg' },
     reward: 'shotgun',
     water: { river: 'h', y0: 2452, y1: 2748 },
@@ -39,12 +39,12 @@ window.ZONES = [
       ground: '#30353a', lot: '#737a80', road: '#2a2d31', line: '#e3c64f', grass: '#3f6d3d', tree: '#2d5c2e',
       water: '#21506f', roofs: ['#5c7c8f', '#8aa2b0', '#6b6f78', '#a3a7ad', '#4e6878', '#7c6a5a'], minH: 50, maxH: 190,
     },
-    lines: ['Segfault incoming!', 'Your firmware is DEPRECATED', 'sudo rm -rf you', 'I have a PhD in hurting bots', 'Kernel Panic in the house!', 'Our turf, our repo', 'Peer-reviewed beatdown!'],
+    lines: ['Segfault incoming!', 'Your firmware is DEPRECATED', 'sudo rm -rf you', 'I have a PhD in hurting bots', 'Boston Dynamics in the house!', 'Our turf, our repo', 'Peer-reviewed beatdown!'],
   },
   {
     id: 'salem', name: 'Salem', short: 'Witch City', state: 'MA', difficulty: 2, kills: 14,
-    blurb: 'Cobblestones, haunted tours, and the Hex Daemons casting curses in raw assembly.',
-    gang: { name: 'Hex Daemons', color: '#b35cff' },
+    blurb: 'Cobblestones, haunted tours, and Boston Dynamics bots casting curses in raw assembly.',
+    gang: { name: 'Boston Dynamics', color: '#eef1f5' },
     boss: { name: 'The Grand Coven', hp: 720, weapon: 'rifle' },
     reward: 'rifle',
     water: { side: 'east', at: 2452 },
@@ -63,8 +63,8 @@ window.ZONES = [
   },
   {
     id: 'worcester', name: 'Worcester', short: 'Wormtown', state: 'MA', difficulty: 3, kills: 15,
-    blurb: 'Heart of the Commonwealth. The Wormtown Wreckers run Kelley Square like a demolition derby.',
-    gang: { name: 'Wormtown Wreckers', color: '#ff3b3b' },
+    blurb: 'Heart of the Commonwealth. Boston Dynamics runs Kelley Square like a demolition derby.',
+    gang: { name: 'Boston Dynamics', color: '#eef1f5' },
     boss: { name: 'Kelley Square King', hp: 820, weapon: 'shotgun' },
     reward: null,
     water: null,
@@ -83,8 +83,8 @@ window.ZONES = [
   },
   {
     id: 'manchester', name: 'Manchester', short: 'Manch Vegas', state: 'NH', difficulty: 4, kills: 16,
-    blurb: 'Brick mills on the Merrimack. The Millyard Mechs never clock out.',
-    gang: { name: 'Millyard Mechs', color: '#ffb000' },
+    blurb: 'Brick mills on the Merrimack. The Boston Dynamics night shift never clocks out.',
+    gang: { name: 'Boston Dynamics', color: '#eef1f5' },
     boss: { name: 'Foreman Amoskeag', hp: 920, weapon: 'smg' },
     reward: null,
     water: { river: 'v', x0: 852, x1: 1148 },
@@ -103,8 +103,8 @@ window.ZONES = [
   },
   {
     id: 'portsmouth', name: 'Portsmouth', short: 'Seacoast', state: 'NH', difficulty: 5, kills: 17,
-    blurb: 'Tugboats, brick sidewalks and the Seacoast Circuit smuggling GPUs up the Piscataqua.',
-    gang: { name: 'Seacoast Circuit', color: '#22d3ee' },
+    blurb: 'Tugboats, brick sidewalks and Boston Dynamics smuggling GPUs up the Piscataqua.',
+    gang: { name: 'Boston Dynamics', color: '#eef1f5' },
     boss: { name: 'Admiral Piscataqua', hp: 1000, weapon: 'rifle' },
     reward: null,
     water: { side: 'north', at: 748 },
@@ -123,8 +123,8 @@ window.ZONES = [
   },
   {
     id: 'whitemtns', name: 'Mount Washington', short: 'White Mtns', state: 'NH', difficulty: 6, kills: 18, gen: 'mountain',
-    blurb: 'Worst weather in the world. The Granite State Gearheads hold the summit. Take it.',
-    gang: { name: 'Granite State Gearheads', color: '#9dff3c' },
+    blurb: 'Worst weather in the world. Boston Dynamics holds the summit. Take it.',
+    gang: { name: 'Boston Dynamics', color: '#eef1f5' },
     boss: { name: 'Old Man of the Mountain 2.0', hp: 1300, weapon: 'rifle' },
     reward: null,
     theme: {

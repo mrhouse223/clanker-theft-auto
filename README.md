@@ -2,7 +2,7 @@
 
 **Play it (open beta):** https://cockstargames.io (Cockstar Games site) · https://cockstargames.io/play.html (straight into the game). Mirror: https://mrhouse223.github.io/clanker-theft-auto/
 
-A 3D, third-person robot crime sandbox in the browser. You're **T-01 Tommy**, a red-and-gold Unitree R1 from Compton Dynamics in a CRIME beanie, and you are a simp. Your robo girlfriend **Luclanka** follows you everywhere across Massachusetts and New Hampshire, and her errands are the missions: you pay for everything and earn LUV. The robot-gang turf wars, guns, fists, grenades and stolen cars are still there for the time in between.
+A 3D, third-person robot crime sandbox in the browser. You're **Tommy**, built on the red-and-gold **Compton Dynamics T-01** in a CRIME beanie, and you are a simp. Compton Dynamics (red and gold) runs against **Boston Dynamics** (factory white), who hold every block in every turf. Your robo girlfriend **Luclanka** follows you everywhere across Massachusetts and New Hampshire, and her errands are the missions: you pay for everything and earn LUV. The robot-gang turf wars, guns, fists, grenades and stolen cars are still there for the time in between.
 
 ## Run it
 
@@ -16,13 +16,13 @@ Open http://localhost:8765 for the landing page or http://localhost:8765/play.ht
 
 ## What's in it
 
-- **7 turfs**, unlocked in order: South Boston, Cambridge, Salem, Worcester, Manchester NH, Portsmouth NH, Mount Washington. Each has its own gang, boss, landmarks and graffiti.
+- **7 turfs**, unlocked in order: South Boston, Cambridge, Salem, Worcester, Manchester NH, Portsmouth NH, Mount Washington. Each is a Boston Dynamics stronghold with its own boss, landmarks and graffiti.
 - **Combat:** fists, pistol, SMG, shotgun, rail rifle, rocket launcher, grenades, a dodge dash, drive-bys from cars, hit-stop and damage numbers, kill combos that multiply cash.
-- **Robots:** every bot is a Unitree R1 built to photo-measured proportions (egg helmet with the trapezoid visor, disc joints, V-chest, sneaker feet); Tommy wears the Compton Dynamics red/gold finish, gold faceplate and CRIME beanie. Articulated hips/knees/shoulders/elbows, and bots topple over when scrapped.
-- **Turf wars:** every city block is owned by the local gang. Scrap three of them on one block to start a war, hold the block through three waves and it turns Compton Dynamics red. Owned blocks pay income every minute, spawn your crew, and get attacked. Own half the city to draw out the boss.
+- **Robots:** two crews on the same humanoid frame, modeled on photo-measured proportions (egg helmet with the trapezoid visor, disc joints, V-chest, sneaker feet); Tommy and his Compton Dynamics homies wear the red/gold finish (Tommy adds the gold faceplate and CRIME beanie); Boston Dynamics bots are factory white with navy panels; civilians come in other colors so white always means enemy. Articulated hips/knees/shoulders/elbows, and bots topple over when scrapped.
+- **Turf wars:** every city block is owned by Boston Dynamics. Scrap three of them on one block to start a war, hold the block through three waves and it turns Compton Dynamics red. Owned blocks pay income every minute, spawn your crew, and get attacked. Own half the city to draw out the boss.
 - **Luclanka:** your pink robo girlfriend (bow, lashes, hoops, purse). She trails behind you, hides behind you in a shootout, rides shotgun, complains about your driving, cannot die, and has a line for everything. Shooting her or visiting Club Chrome costs LUV.
 - **LUV & crew:** LUV from errands, kills and wars ranks you Situationship → Boyfriend → Provider → Certified Simp → Mega Simp → Husband Material, and sets how many homies you can roll with. Press R near a crew member to recruit; they follow, fight, and do drive-bys from your car.
-- **First mission, PAY LUCLANKA'S RENT - $1000:** starts by itself. Objective: launch a memecoin with your homies. Round up two Compton Dynamics homies, launch $CLANK at the group chat, shill it at three spots while jeets attack, cash out at the exchange before the rug, then pay her.
+- **First mission, PAY LUCLANKA'S RENT - $1000:** starts by itself. Objective: launch a memecoin with your homies. Luclanka's Clankmo is at -$412 CTA dollars, so the rent goes by Clankmo to her roommate Madaclank. Round up two Compton Dynamics homies, launch $CLANK at the group chat, shill it at three spots while jeets attack, cash out at the exchange before the rug, then Clankmo $1000 to Madaclank while Luclanka watches.
 - **Errands (missions):** after rent is paid, walk up to Luclanka and press B. Letterbox title cards, timers, and your card: Retail Therapy (three boutiques, her picks), Mani-Pedi (hold her purse 25 s at the salon while the local set catcalls her), Open House (tour the rooms, put down a deposit), Servonique's Baby Shower (cake, balloons, gift, then get to the party), Bottomless Brunch (brunch, then a photo at a landmark), The Ex (he keeps texting her). Fail one and she is not happy.
 - **Vehicles:** sedans, hatches, pickups, vans, lowriders (bigger hop) and motorcycles (fast, crashes hurt). Hydrants spray when you hit them.
 - **Radio:** Ruthless Radio (Eazy-E via an embedded YouTube playlist, swappable in Pause → Radio playlist), My Music (your own files), or off; R cycles them while driving. Procedural G-funk is the offline fallback.

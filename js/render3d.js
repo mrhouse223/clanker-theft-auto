@@ -427,41 +427,44 @@ window.Render3D = function (api) {
     const isGang = r.kind === 'gang' || r.kind === 'boss', gf = !!r.gf;
     let shell, panel, accent, joint, fist, shin, forearmM, thighM, shoulderM, discM, pelvisM, footM, soleM, upperArmM, kneeM;
     if (gf) { const pink = paintM || phong('#ff5fb8', 50, '#ffffff'); shell = pink; panel = RM.white; accent = RM.white; joint = RM.joint; fist = RM.black; shin = pink; forearmM = RM.white; thighM = pink; shoulderM = RM.white; discM = RM.white; pelvisM = RM.white; footM = RM.white; soleM = pink; upperArmM = RM.white; kneeM = RM.white; }
-    else if (tommy) { shell = RM.tRed; panel = RM.tRed; accent = RM.tRed; joint = RM.tBlack; fist = RM.tBlack; shin = RM.tRed; forearmM = RM.tRed; thighM = RM.tGold; shoulderM = RM.tGold; discM = RM.tRed; pelvisM = RM.tRed; footM = RM.tRed; soleM = RM.tBlack; upperArmM = RM.tGold; kneeM = RM.tBlack; }
+    // Tommy and his Compton Dynamics crew: red shell, gold thighs/shoulders, black joints
+    else if (tommy || (r.cd && !gf)) { shell = RM.tRed; panel = RM.tRed; accent = RM.tRed; joint = RM.tBlack; fist = RM.tBlack; shin = RM.tRed; forearmM = RM.tRed; thighM = RM.tGold; shoulderM = RM.tGold; discM = RM.tRed; pelvisM = RM.tRed; footM = RM.tRed; soleM = RM.tBlack; upperArmM = RM.tGold; kneeM = RM.tBlack; }
     else {
       const team = r.cop ? phong('#1f4fa8', 40, '#aac4ff') : isGang ? paintM : null;
       shell = r.kind === 'civ' && paintM ? paintM : RM.white;
       panel = r.cop ? team : RM.navy; accent = team || RM.red;
       joint = RM.joint; fist = RM.black; shin = shell; forearmM = RM.navy; thighM = shell; shoulderM = r.kind === 'boss' ? RM.tGold : shell; discM = team || RM.navy; pelvisM = RM.navy; footM = shell; soleM = RM.black; upperArmM = shell; kneeM = RM.joint;
     }
+    const cdCrew = !!r.cd && !gf && !tommy, rg = tommy || cdCrew;   // red-and-gold Compton Dynamics finish
+    if (cdCrew) accent = RM.tGold;
     const o = { g, shellMeshes: [], body: shell };
     const mk = (geo, mat, parent, pos, scale, rot) => { const m = new THREE.Mesh(geo, mat); m.position.set(pos[0], pos[1], pos[2]); if (scale) m.scale.set(scale[0], scale[1], scale[2]); if (rot) m.rotation.set(rot[0], rot[1], rot[2]); m.castShadow = !mobile; parent.add(m); return m; };
     const S = (w, h, d) => [d, h, w];
     const box = (mat, parent, c, size, rot) => mk(GEO.box, mat, parent, P(...c), S(size[0], size[1], size[2]), rot);
     // ---- torso group (pelvis, waist, chest, neck, head, shoulders hang off it)
     const T = new THREE.Group(); g.add(T); o.torso = T;
-    box(tommy ? RM.tBlack : RM.black, T, [0, 77, 0], [13, 4, 12]);                                   // waist block
+    box(rg ? RM.tBlack : RM.black, T, [0, 77, 0], [13, 4, 12]);                                   // waist block
     o.shellMeshes.push(mk(GEO.box, pelvisM, T, P(0, 68, 0), S(16.5, 14, 13)));                        // pelvis wedge
     box(pelvisM, T, [0, 67.5, 0], [14, 9, 13]);
-    mk(RGEO.hex, tommy ? RM.tRed : RM.white, T, P(0, 67.5, 7.4), [0.5, 3.2, 3.2]);                    // centre hex plate
+    mk(RGEO.hex, rg ? RM.tRed : RM.white, T, P(0, 67.5, 7.4), [0.5, 3.2, 3.2]);                    // centre hex plate
     if (DETAIL) for (const [dx, dy] of [[-1.6, 1.6], [1.6, 1.6], [-1.6, -1.6], [1.6, -1.6]]) mk(GEO.sphere, RM.black, T, P(dx, 67.5 + dy, 7.7), [0.4, 0.4, 0.4]);
     if (DETAIL) for (const sx of [-1, 1]) for (const yy of [65.5, 67.5, 69.5]) box(RM.black, T, [sx * 5.2, yy, 7.4], [3.2, 0.6, 0.4], [0, 0, sx * 0.35]); // louvres
-    for (const sx of [-1, 1]) mk(RGEO.discZ, tommy ? RM.tBlack : RM.navy, T, P(sx * 8.9, 66, 0), [3.6, 3.6, 1.6]); // hip actuators
+    for (const sx of [-1, 1]) mk(RGEO.discZ, rg ? RM.tBlack : RM.navy, T, P(sx * 8.9, 66, 0), [3.6, 3.6, 1.6]); // hip actuators
     // chest: V-tapered, faceted front (centre ridge + angled side facets)
     const chest = mk(RGEO.chest, shell, T, P(0, 91.5, 0), [0.75, 1, 0.85]); o.chest = chest; o.shellMeshes.push(chest);
     o.shellMeshes.push(box(shell, T, [0, 90, 6.4], [4.5, 22, 2.4]));                                   // centre ridge
     for (const sx of [-1, 1]) { o.shellMeshes.push(box(shell, T, [sx * 5.6, 97.5, 5.2], [6, 12, 2.2], [0, sx * -0.45, 0.1])); o.shellMeshes.push(box(shell, T, [sx * 3.6, 85.5, 5.4], [4, 12, 2.0], [0, sx * -0.35, 0.1])); }  // side facets following the taper
-    for (const sx of [-1, 1]) box(tommy ? RM.tRed : RM.navy, T, [sx * 8.6, 101, 0], [5, 5, 10]);     // shoulder yokes (navy corners)
-    if (!tommy) {
+    for (const sx of [-1, 1]) box(rg ? RM.tRed : RM.navy, T, [sx * 8.6, 101, 0], [5, 5, 10]);     // shoulder yokes (navy corners)
+    if (!rg) {
       box(isGang ? accent : panel, T, [0, 88.5, 7.3], [6, 18, 0.6], [0, 0, -0.135]);                  // centre panel (team colour on gangs)
       mk(RGEO.hex, RM.white, T, P(0, 93.5, 8.0), [0.4, 2.8, 2.8]); mk(RGEO.hex, RM.white, T, P(0, 85.5, 7.0), [0.4, 2, 2]);
       for (const sx of [-1, 1]) box(RM.navy, T, [sx * 6.3, 82, 6.1], [4, 7, 1.5], [0, sx * -0.45, -0.135]); // lower flank panels
     }
-    const emb = mk(RGEO.tri, tommy ? RM.tri : RM.triStock, T, P(0, 100.5, 9.0), tommy ? [1, 1.35, 1.45] : [1, 1, 1]); o.emblem = emb;
-    mk(RGEO.tri, tommy ? RM.tRed : lam('#c8202a'), T, P(0, 100.5, 8.7), tommy ? [1, 1.7, 1.8] : [1, 1.35, 1.35]);
-    if (tommy && DETAIL) for (let i = 0; i < 6; i++) mk(GEO.sphere, RM.tBlack, T, P(-3 + i * 1.2, 103.6 - 0.3 * Math.abs(i - 2.5), 9.15), [0.4, 0.4, 0.25]);
-    mk(RGEO.cylY, tommy ? RM.tRed : RM.navy, T, P(0, 106, 0), [2.5, 4.5, 2.5]);                       // neck
-    if (tommy) mk(RGEO.cylY, RM.tBlack, T, P(0, 107.8, 0), [2.7, 0.8, 2.7]);
+    const emb = mk(RGEO.tri, rg ? RM.tri : RM.triStock, T, P(0, 100.5, 9.0), rg ? [1, 1.35, 1.45] : [1, 1, 1]); o.emblem = emb;
+    mk(RGEO.tri, rg ? RM.tRed : lam('#c8202a'), T, P(0, 100.5, 8.7), rg ? [1, 1.7, 1.8] : [1, 1.35, 1.35]);
+    if (rg && DETAIL) for (let i = 0; i < 6; i++) mk(GEO.sphere, RM.tBlack, T, P(-3 + i * 1.2, 103.6 - 0.3 * Math.abs(i - 2.5), 9.15), [0.4, 0.4, 0.25]);
+    mk(RGEO.cylY, rg ? RM.tRed : RM.navy, T, P(0, 106, 0), [2.5, 4.5, 2.5]);                       // neck
+    if (rg) mk(RGEO.cylY, RM.tBlack, T, P(0, 107.8, 0), [2.7, 0.8, 2.7]);
     if (DETAIL) for (const sx of [-1, 1]) { const d = mk(RGEO.dring, RM.chrome, T, P(sx * 4, 105, -3)); d.rotation.y = Math.PI / 2; }   // lifting D-rings
     // ---- head
     const H = new THREE.Group(); H.position.set(...P(0, 108, 0)); T.add(H); o.headPivot = H;
@@ -503,14 +506,14 @@ window.Render3D = function (api) {
       const sx = side === 'L' ? 1 : -1;
       const sh = new THREE.Group(); sh.position.set(...P(sx * 13.6, 98.5, 0)); T.add(sh);
       mk(GEO.sphere, shoulderM, sh, [0, 1, 0], [5, 5.5, 5]);                                             // round shoulder housing
-      box(tommy ? RM.tRed : RM.navy, sh, [sx * -3.4, 1, 0], [3, 9, 7]);                                 // inner navy half
+      box(rg ? RM.tRed : RM.navy, sh, [sx * -3.4, 1, 0], [3, 9, 7]);                                 // inner navy half
       const disc = mk(RGEO.discZ, discM, sh, P(sx * 4.3, 1, 2.2), [3.4, 3.4, 0.7]); disc.rotation.y = Math.atan2(2.2, -sx * 4.3); // flat disc seated on the outer-front of the ball
       mk(RGEO.upperArm, upperArmM, sh, [0, -2, 0]);
-      if (!tommy && !r.cop && side === 'L') { mk(RGEO.cylY, accent, sh, [0, -7, 0], [3.6, 1.3, 3.6]); if (DETAIL) { box(RM.red, sh, [0, -9.6, 3.5], [0.5, 1.6, 0.2]); box(RM.red, sh, [1.1, -9.6, 3.5], [0.9, 1.6, 0.2]); } } // band + '01' on the robot's left arm
+      if (!rg && !r.cop && side === 'L') { mk(RGEO.cylY, accent, sh, [0, -7, 0], [3.6, 1.3, 3.6]); if (DETAIL) { box(RM.red, sh, [0, -9.6, 3.5], [0.5, 1.6, 0.2]); box(RM.red, sh, [1.1, -9.6, 3.5], [0.9, 1.6, 0.2]); } } // band + '01' on the robot's left arm
       const el = new THREE.Group(); el.position.set(0, -23, 0); sh.add(el);
       mk(RGEO.discZ, joint, el, [0, 0, 0], [3.2, 3.2, 4]);
-      mk(RGEO.discZ, tommy ? RM.tBlack : panel, el, P(sx * 3.9, 0, 0), [2.75, 2.75, 0.6]);
-      if (tommy) { box(RM.tGold, el, [0, -4, 0], [7.4, 6.5, 7.6]); box(RM.tBlack, el, [0, -7.6, 0], [7.5, 0.8, 7.7]); box(RM.tRed, el, [0, -13.5, 0], [7.6, 11, 7.8]); box(RM.tBlack, el, [0, -19.4, 0], [7.2, 1.6, 7.4]); }
+      mk(RGEO.discZ, rg ? RM.tBlack : panel, el, P(sx * 3.9, 0, 0), [2.75, 2.75, 0.6]);
+      if (rg) { box(RM.tGold, el, [0, -4, 0], [7.4, 6.5, 7.6]); box(RM.tBlack, el, [0, -7.6, 0], [7.5, 0.8, 7.7]); box(RM.tRed, el, [0, -13.5, 0], [7.6, 11, 7.8]); box(RM.tBlack, el, [0, -19.4, 0], [7.2, 1.6, 7.4]); }
       else box(forearmM, el, [0, -10, 0], [7.5, 18, 7.8]);
       const f = box(fist, el, [0, -24, 1.5], [7.5, 9, 8]); mk(GEO.sphere, RM.black, el, P(0, -23.5, 5.6), [1.6, 1.6, 0.8]); box(fist, el, [sx * -2.2, -22, 5], [2.4, 3.5, 2.5]);
       if (r.heavy) mk(GEO.sphere, paintM || RM.navy, sh, [0, 2, 0], [7.5, 7, 7.5]);
@@ -526,16 +529,16 @@ window.Render3D = function (api) {
       const sx = side === 'L' ? 1 : -1;
       const hip = new THREE.Group(); hip.position.set(...P(sx * 6.6, 66, 0)); g.add(hip);
       const th = mk(RGEO.thigh, thighM, hip, [0, 0, 0]); o.shellMeshes.push(th);
-      mk(RGEO.cylY, tommy ? RM.tBlack : RM.navy, hip, [0, -15, 0], [4.7, 0.5, 4.7]);                    // mid-thigh seam
-      box(tommy ? RM.tBlack : RM.navy, hip, [sx * -3.5, -14, -1.5], [2.2, 24, 5]);                        // inner/rear navy strip
-      if (!tommy && DETAIL) { for (let i = 0; i < 5; i++) box(RM.red, hip, [sx * -1.2, -8 - i * 3, 4.9 - i * 0.1], [2.6, 0.6, 0.2], [0, 0, 0.5]); if (side === 'L') { box(RM.red, hip, [1.0, -5, 4.9], [0.5, 1.6, 0.2]); box(RM.red, hip, [2.2, -5, 4.9], [0.9, 1.6, 0.2]); } }
+      mk(RGEO.cylY, rg ? RM.tBlack : RM.navy, hip, [0, -15, 0], [4.7, 0.5, 4.7]);                    // mid-thigh seam
+      box(rg ? RM.tBlack : RM.navy, hip, [sx * -3.5, -14, -1.5], [2.2, 24, 5]);                        // inner/rear navy strip
+      if (!rg && DETAIL) { for (let i = 0; i < 5; i++) box(RM.red, hip, [sx * -1.2, -8 - i * 3, 4.9 - i * 0.1], [2.6, 0.6, 0.2], [0, 0, 0.5]); if (side === 'L') { box(RM.red, hip, [1.0, -5, 4.9], [0.5, 1.6, 0.2]); box(RM.red, hip, [2.2, -5, 4.9], [0.9, 1.6, 0.2]); } }
       const kn = new THREE.Group(); kn.position.set(0, -30, 0); hip.add(kn);
       box(kneeM, kn, [0, 0, 0], [7.5, 8.5, 8]);                                                          // knee boot
-      mk(RGEO.discZ, tommy ? RM.tBlack : RM.navy, kn, P(sx * 4.3, 0, 0), [3.6, 3.6, 0.8]);
+      mk(RGEO.discZ, rg ? RM.tBlack : RM.navy, kn, P(sx * 4.3, 0, 0), [3.6, 3.6, 0.8]);
       mk(RGEO.discZ, RM.joint, kn, P(sx * 4.75, 0, 0), [1.6, 1.6, 0.3]);
-      box(tommy ? RM.tRed : RM.white, kn, [0, 1.2, 4.2], [5, 4.5, 1]); box(RM.red, kn, [0, -4.5, 4.2], [1.6, 1.1, 0.2]); // kneecap tab + red triangle
+      box(rg ? RM.tRed : RM.white, kn, [0, 1.2, 4.2], [5, 4.5, 1]); box(RM.red, kn, [0, -4.5, 4.2], [1.6, 1.1, 0.2]); // kneecap tab + red triangle
       const sg = mk(RGEO.shin, shin, kn, P(0, -11.5, 0.8), [0.78, 1, 1]); o.shellMeshes.push(sg);
-      box(tommy ? RM.tRed : RM.navy, kn, [0, -9.5, -2.3], [7, 15, 4.5]);                                // calf back
+      box(rg ? RM.tRed : RM.navy, kn, [0, -9.5, -2.3], [7, 15, 4.5]);                                // calf back
       box(RM.black, kn, [0, -25, -1.5], [3, 10, 1.2]);                                                   // rear ankle strut
       for (const dx of [-2, 2]) box(RM.black, kn, [dx, -25, 0.5], [1.6, 10, 3]);                        // ankle struts
       box(RM.carbon, kn, [0, -25, 2.4], [4.2, 9.5, 0.8]);                                                // carbon plate
@@ -543,12 +546,12 @@ window.Render3D = function (api) {
       box(footM, kn, [0, -32.2, 4], [7.5, 4.2, 19]);                                                     // sneaker upper
       box(soleM, kn, [0, -35, 4], [8, 2, 19.5]); box(soleM, kn, [0, -32, -4.5], [8, 5, 3.2]);            // sole + heel block
       box(soleM, kn, [0, -33.5, 13.2], [7.6, 2.2, 1]);                                                   // toe bumper
-      if (!tommy) { box(RM.navy, kn, [0, -30, 5.5], [3.8, 0.5, 9]); }                                       // navy tongue panel
+      if (!rg) { box(RM.navy, kn, [0, -30, 5.5], [3.8, 0.5, 9]); }                                       // navy tongue panel
       o.legs[side] = { hip, kn };
     }
     o.legL = o.legs.L.hip; o.legR = o.legs.R.hip;
     // ---- extras
-    if (tommy || r.kind === 'boss') mk(RGEO.chain, tommy ? RM.chrome : RM.tGold, T, P(0, 97, 5), [1, 1, 1], [0, 0, 0.4]);
+    if (rg || r.kind === 'boss') mk(RGEO.chain, rg ? RM.chrome : RM.tGold, T, P(0, 97, 5), [1, 1, 1], [0, 0, 0.4]);
     if (r.heavy) { box(paintM || RM.navy, T, [0, 92, 7.8], [18, 14, 2]); box(paintM || RM.navy, T, [0, 92, -7.6], [18, 14, 2]); }
     if (r.kind === 'boss') { for (let i = 0; i < 5; i++) box(RM.tGold, H, [-4 + i * 2, 16.5 + (i % 2) * 1.5, 0], [1.2, 3 + (i % 2) * 2, 1.2]); mk(RGEO.cylY, RM.tGold, H, P(0, 15.6, 0), [6.5, 1.2, 6.5]); }
     const merged = [];
@@ -875,7 +878,7 @@ window.Render3D = function (api) {
     for (const c of G.cars) {
       if (c.dead || c.type !== 'bike' || !c.driver || (c.x - tx) ** 2 + (c.y - ty) ** 2 > far2) continue;
       let rr = null;
-      if (c === G.inCar) rr = G.player; else { if (!c.rider) c.rider = { id: 100000 + c.id, kind: 'civ', team: 'civ', x: c.x, y: c.y, angle: c.angle, scale: 1, weapon: 'fists', walk: 0, moving: false, flash: 0, punch: 0, punchSide: 1, vx: 0, vy: 0, paint: c.driver === 'cop' ? '#2c6fbb' : null, cop: c.driver === 'cop' }; rr = c.rider; }
+      if (c === G.inCar) rr = G.player; else { if (!c.rider) c.rider = { id: 100000 + c.id, kind: 'civ', team: 'civ', x: c.x, y: c.y, angle: c.angle, scale: 1, weapon: 'fists', walk: 0, moving: false, flash: 0, punch: 0, punchSide: 1, vx: 0, vy: 0, paint: c.driver === 'cop' ? '#2c6fbb' : '#9aa5b1', cop: c.driver === 'cop' }; rr = c.rider; }
       let o = pools.robots.get(rr); if (!o) { o = makeRobot(rr); pools.robots.set(rr, o); }
       o.g.userData.stamp = stamp; if (rr !== G.player) { rr.x = c.x; rr.y = c.y; rr.angle = c.angle; } updateRobot(o, rr, dt); poseRider(o, c);
     }
