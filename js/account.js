@@ -109,6 +109,7 @@
       card.append(form, h('div', { class: 'links' }, back, resend));
       setTimeout(() => cIn.focus(), 30);
     }
-    document.body.appendChild(el);
+    // Attach outside <body>: on portrait phones the game rotates <body> 90° to play landscape, and the sign-up form must stay upright for typing.
+    document.documentElement.appendChild(el);
   }
 })();
