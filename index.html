@@ -57,6 +57,12 @@
   .hero .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
   .hero .pill { padding: 14px 26px; font-size: 15px; }
   .platforms { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 22px; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--dim); }
+  .ca { margin-top: 22px; max-width: 620px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(0,230,230,.35); background: rgba(0,0,0,.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .ca-label { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; } .ca-label b { font: 400 22px 'Anton', sans-serif; letter-spacing: 1px; color: var(--cyan); } .ca-label span { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,.7); }
+  .ca-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .ca-row code { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 6px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); font: 600 13.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #fff; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+  .ca-row button { flex: none; padding: 8px 14px; border-radius: 6px; border: 0; background: var(--cyan); color: #04201f; font-weight: 800; font-size: 13px; cursor: pointer; } .ca-row button.ok { background: #16c784; }
+  .ca-note { margin-top: 6px; font-size: 11px; color: rgba(255,255,255,.5); }
   .platforms span { padding: 5px 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; background: rgba(0,0,0,.28); }
 
   /* ---------- sections ---------- */
@@ -210,6 +216,7 @@
       <a class="pill ghost" href="#newswire">Newswire</a>
     </div>
     <div class="platforms"><span>Desktop</span><span>Phone · landscape</span><span>No install</span><span>Free account</span><span>Open beta</span></div>
+    <div class="ca" id="ca"><div class="ca-label"><b>CA</b><span>$CTA · the upcoming in-game currency of CTA</span></div><div class="ca-row"><code id="ca-addr">CRVohvMwN97RFANQyhZeenCB2sbw5vnV5tjGkqxYpump</code><button type="button" id="ca-copy" aria-label="Copy contract address">Copy</button></div><div class="ca-note">Not financial advice. Crypto is risky; only use what you can afford to lose.</div></div>
   </div>
 </section>
 
@@ -233,7 +240,7 @@
     <div class="ers">
       <div class="ers-head"><b>ERS</b><span>External Revenue Service</span></div>
       <p>The coin starts as a goofy rebellion against robo taxes. As it grows, Tommy and Luclanka turn it into the <b>External Revenue Service</b>: a company built completely outside the robot government's reach. The ERS makes things and hires a <b>human</b> workforce, with Tyler as its mascot and public face. Yes, a robot starts a company that runs on humans, because robots are tired of working. That's the joke. That's the whole plan.</p>
-      <p class="fine">$TYLER and the ERS only exist inside the game. Not a real coin, not a real company, not an investment.</p>
+      <p class="fine">$TYLER and the ERS are story elements that only exist inside the game. Not a real company, not an investment.</p>
     </div>
     <ol class="route">
       <li class="live"><span class="n">01</span><div><b>South Boston</b><em>Massachusetts</em><p>Sick of robo taxes, Tommy buys Tyler with his last dollar, pays Luclanka's rent with a memecoin, and starts the feud with Boston Dynamics.</p></div><span class="st">Playable</span></li>
@@ -310,8 +317,17 @@
       <a class="logo" href="./"><img src="assets/cockstar.webp" alt="">Cockstar Games</a>
       <div class="links"><a href="#games">Games</a><a href="#route">Route</a><a href="#newswire">Newswire</a><a href="#screens">Screens</a><a href="blog.html">Blog</a><a href="play.html">Play</a><a href="https://github.com/mrhouse223/clanker-theft-auto" rel="noopener">GitHub</a></div>
     </div>
-    <div class="legal">© 2026 Cockstar Games. A fan-made parody project: not affiliated with or endorsed by Rockstar Games, Take-Two Interactive, Unitree, Boston Dynamics or Compton Dynamics. $TYLER and the ERS are fictional and exist only in the game; nothing here is a real cryptocurrency, company or investment. Grand Theft Auto is a trademark of its owner. South Boston map data © OpenStreetMap contributors, ODbL.</div>
+    <div class="legal">© 2026 Cockstar Games. A fan-made parody project: not affiliated with or endorsed by Rockstar Games, Take-Two Interactive, Unitree, Boston Dynamics or Compton Dynamics. $TYLER and the ERS are fictional and exist only in the game. $CTA (contract address CRVohvMwN97RFANQyhZeenCB2sbw5vnV5tjGkqxYpump) is listed as the upcoming in-game currency of CTA; nothing on this site is financial advice or an offer to invest. Grand Theft Auto is a trademark of its owner. South Boston map data © OpenStreetMap contributors, ODbL.</div>
   </div>
 </footer>
+<script>
+  (() => {
+    const btn = document.getElementById('ca-copy'), addr = document.getElementById('ca-addr').textContent.trim();
+    btn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(addr); } catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('ca-addr')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); try { document.execCommand('copy'); } catch (e2) {} }
+      btn.textContent = 'Copied'; btn.classList.add('ok'); setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('ok'); }, 1600);
+    });
+  })();
+</script>
 </body>
 </html>
