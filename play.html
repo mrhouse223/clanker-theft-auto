@@ -207,12 +207,14 @@
   (async () => {
     const A = window.CTAAccount, who = document.getElementById('acct-who');
     const showWho = (u) => { window.CTA_GATED = !u; who.classList.toggle('hidden', !u); if (u) who.querySelector('span').textContent = 'Signed in as ' + u.username; };
-    const gate = () => { showWho(null); A.open({ closable: false, onDone: showWho, reason: 'Create a free account to play CTA I: pick a username and confirm your email with a code.' }); };
+    const gate = () => { showWho(null); A.open({ closable: false, onDone: showWho, reason: 'Create a free account to play CTA I. Pick a username and password; we email you a code once to confirm.' }); };
     window.CTA_GATE = gate;
     document.getElementById('btn-signout').addEventListener('click', async () => { await A.logout(); gate(); });
     const cfg = await A.loadConfig(), local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     if (cfg.offline) { if (local) window.CTA_GATED = false; else A.open({ offline: true, closable: false }); return; }
     if (!cfg.accounts) { window.CTA_GATED = false; return; }
+    // Remembered on this device: let them straight in, then check the session quietly in the background.
+    if (A.token && A.user) { showWho(A.user); if (!(await A.refresh())) gate(); else showWho(A.user); return; }
     if (A.token && (await A.refresh())) return showWho(A.user);
     gate();
   })();

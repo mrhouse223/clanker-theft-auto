@@ -6,7 +6,7 @@ import { mailReady, sendCode } from '../lib/mail.mjs';
 
 export const config = { path: '/api/*' };
 
-const CODE_TTL = 15 * 60e3, SESSION_TTL = 60 * 24 * 3600e3, MAX_TRIES = 5, RESEND_GAP = 45e3;
+const CODE_TTL = 15 * 60e3, SESSION_TTL = 365 * 24 * 3600e3, SESSION_RENEW = 30 * 24 * 3600e3, MAX_TRIES = 5, RESEND_GAP = 45e3;
 const USER_RE = /^[A-Za-z0-9_]{3,20}$/, EMAIL_RE = /^[^\s@<>()[\]\\,;:"]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 const RESERVED = new Set(['admin', 'administrator', 'mod', 'moderator', 'cockstar', 'cockstargames', 'support', 'staff', 'system', 'root', 'null', 'undefined', 'deleted', 'luclanka', 'madaclank', 'tommy']);
 const FLAIRS = ['Discussion', 'Bug', 'Idea', 'Screenshot', 'Luclanka', 'Help', 'Meme'];
@@ -25,6 +25,17 @@ async function secret(db) {
   await db.setNew('meta/secret', { v: crypto.randomBytes(32).toString('hex') });
   SECRET = (await db.get('meta/secret')).v; return SECRET;
 }
+// Passwords: scrypt with a per-user salt. Stored as 'scrypt$N$salt$hash'.
+const PW_MIN = 8, PW_MAX = 200;
+const scrypt = (pw, salt) => new Promise((res, rej) => crypto.scrypt(pw, salt, 32, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (e, k) => (e ? rej(e) : res(k))));
+async function hashPw(pw) { const salt = crypto.randomBytes(16); return `scrypt$16384$${salt.toString('base64')}$${(await scrypt(pw, salt)).toString('base64')}`; }
+async function checkPw(pw, stored) {
+  const parts = typeof stored === 'string' ? stored.split('$') : [];
+  if (parts.length !== 4 || parts[0] !== 'scrypt') { await scrypt(pw, 'x'.repeat(16)); return false; }   // same work either way
+  const want = Buffer.from(parts[3], 'base64'), got = await scrypt(pw, Buffer.from(parts[2], 'base64'));
+  return want.length === got.length && crypto.timingSafeEqual(want, got);
+}
+const pwProblem = (pw) => typeof pw !== 'string' || pw.length < PW_MIN ? `Passwords need at least ${PW_MIN} characters.` : pw.length > PW_MAX ? 'That password is too long.' : null;
 const hmac = (key, s) => crypto.createHmac('sha256', key).update(s).digest('hex');
 const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 async function body(req) {
@@ -44,10 +55,13 @@ async function limited(db, key, max, windowMs) { return !(await claimSlot(db, `r
 async function authUser(db, req) {
   const h = req.headers.get('authorization') || ''; const tok = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
   if (!tok || tok.length > 100) return null;
-  const s = await db.get('sessions/' + sha(tok)); if (!s || s.exp < now()) return null;
-  const u = await db.get('users/' + s.user); return u ? { ...u, key: s.user } : null;
+  const sk = 'sessions/' + sha(tok), s = await db.get(sk); if (!s || s.exp < now()) return null;
+  const u = await db.get('users/' + s.user); if (!u) return null;
+  // Sliding sessions: anyone who keeps playing stays signed in.
+  if (s.exp - now() < SESSION_TTL - SESSION_RENEW) { s.exp = now() + SESSION_TTL; await db.set(sk, s); }
+  return { ...u, key: s.user };
 }
-const pubUser = (u) => ({ username: u.username, updates: !!u.updates, created: u.created, email: u.email.replace(/^(.)(.*)(@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c) });
+const pubUser = (u) => ({ username: u.username, hasPassword: !!u.pw, updates: !!u.updates, created: u.created, email: u.email.replace(/^(.)(.*)(@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c) });
 const hot = (score, created) => { const s = Math.sign(score) * Math.log10(Math.max(1, Math.abs(score))); return s + (created - 1767225600000) / 45000e3; };
 
 // ---------------------------------------------------------------- auth
@@ -65,18 +79,20 @@ async function authStart(db, req, context) {
     if (owner) return bad('That email already has an account. Log in instead.', 409);
     const taken = await db.get('users/' + username.toLowerCase()); if (taken) return bad('That username is taken.', 409);
     updates = b.updates === true;
+    const pp = pwProblem(b.password); if (pp) return bad(pp);
   } else if (!owner) return bad('No account with that email yet. Sign up instead.', 404);
   const prev = await db.get('codes/' + eh);
   if (prev && now() - prev.sentAt < RESEND_GAP) return bad(`Wait ${Math.ceil((RESEND_GAP - (now() - prev.sentAt)) / 1000)}s before asking for another code.`, 429);
   if (await limited(db, 'start-email-ip:' + eh + ':' + ip, 6, 3600e3)) return bad('Too many codes for this email. Try again in an hour.', 429);
   if (await limited(db, 'start-email-day:' + eh, 20, 86400e3)) return bad('Too many codes for this email today. Try again tomorrow.', 429);
+  const pw = mode === 'signup' ? await hashPw(b.password) : null;
   const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
   const sec = await secret(db), t = now();
   const live = (prev && Array.isArray(prev.codes) ? prev.codes : []).filter((c) => c.exp > t).slice(-2);
   const entry = { hash: hmac(sec, eh + ':' + code), exp: t + CODE_TTL, id: crypto.randomBytes(6).toString('hex') };
-  await db.set('codes/' + eh, { codes: [...live, entry], mode, username, updates, sentAt: t });
+  await db.set('codes/' + eh, { codes: [...live, entry], mode, username, updates, pw, sentAt: t });
   const ok = await sendCode(email, username || (owner && owner.user), code);
-  if (!ok) { await db.set('codes/' + eh, { codes: live, mode, username, updates, sentAt: prev ? prev.sentAt : 0 }); return bad("We couldn't send the email. Try again in a minute.", 502); }
+  if (!ok) { await db.set('codes/' + eh, { codes: live, mode, username, updates, pw: prev ? prev.pw : null, sentAt: prev ? prev.sentAt : 0 }); return bad("We couldn't send the email. Try again in a minute.", 502); }
   return json(200, { ok: true, mode, ...(process.env.CTA_DEV === '1' && !process.env.RESEND_API_KEY ? { devCode: code } : {}) });
 }
 async function authVerify(db, req, context) {
@@ -96,16 +112,40 @@ async function authVerify(db, req, context) {
   let ukey;
   if (rec.mode === 'signup') {
     ukey = rec.username.toLowerCase();
-    const user = { username: rec.username, email, updates: !!rec.updates, created: now() };
+    const user = { username: rec.username, email, updates: !!rec.updates, created: now(), ...(rec.pw ? { pw: rec.pw } : {}) };
     if (!(await db.setNew('users/' + ukey, user))) return bad('Someone just took that username. Sign up again with another.', 409);
     if (!(await db.setNew('emails/' + eh, { user: ukey }))) { await db.del('users/' + ukey); return bad('That email already has an account. Log in instead.', 409); }
   } else {
     const owner = await db.get('emails/' + eh); if (!owner) return bad('No account with that email.', 404); ukey = owner.user;
   }
+  return await newSession(db, ukey);
+}
+async function newSession(db, ukey) {
   const token = crypto.randomBytes(32).toString('base64url');
   await db.set('sessions/' + sha(token), { user: ukey, exp: now() + SESSION_TTL, created: now() });
   const u = await db.get('users/' + ukey);
   return json(200, { token, user: pubUser(u) });
+}
+// Log in with email or username + password.
+async function authLogin(db, req, context) {
+  const b = await body(req); const id = clean(b.id, 254).toLowerCase(), pw = typeof b.password === 'string' ? b.password : '';
+  if (!id || !pw || pw.length > PW_MAX) return bad('Enter your email or username and your password.');
+  const ip = ipOf(req, context);
+  if (await limited(db, 'login-ip:' + ip, 30, 3600e3)) return bad('Too many sign-in attempts from this network. Try again in an hour.', 429);
+  let ukey = null;
+  if (id.includes('@')) { const o = await db.get('emails/' + sha(id)); ukey = o && o.user; } else if (USER_RE.test(id)) ukey = id;
+  const u = ukey ? await db.get('users/' + ukey) : null;
+  if (u && await limited(db, 'login-user:' + ukey, 10, 3600e3)) return bad('Too many wrong passwords for this account. Use an email code, or try again in an hour.', 429);
+  if (u && !u.pw) { await scrypt(pw, 'x'.repeat(16)); return bad('This account has no password yet. Use "Email me a code" and you can set one after.', 409); }
+  if (!(await checkPw(pw, u && u.pw)) || !u) return bad('Wrong email/username or password.', 401);
+  return await newSession(db, ukey);
+}
+async function setPassword(db, req, u) {
+  if (!u) return bad('Not signed in.', 401);
+  if (await limited(db, 'setpw:' + u.key, 10, 3600e3)) return bad('Too many changes. Try again later.', 429);
+  const b = await body(req); const pp = pwProblem(b.password); if (pp) return bad(pp);
+  const rec = await db.get('users/' + u.key); rec.pw = await hashPw(b.password); await db.set('users/' + u.key, rec);
+  return json(200, { user: pubUser(rec) });
 }
 
 // ---------------------------------------------------------------- board
@@ -201,9 +241,11 @@ export default async (req, context) => {
     const db = await getDB();
     if (p === '/api/auth/start' && m === 'POST') return await authStart(db, req, context);
     if (p === '/api/auth/verify' && m === 'POST') return await authVerify(db, req, context);
+    if (p === '/api/auth/login' && m === 'POST') return await authLogin(db, req, context);
     const u = await authUser(db, req);
     if (p === '/api/me' && m === 'GET') return u ? json(200, { user: pubUser(u) }) : bad('Not signed in.', 401);
     if (p === '/api/me' && m === 'PATCH') { if (!u) return bad('Not signed in.', 401); const b = await body(req); const rec = await db.get('users/' + u.key); rec.updates = b.updates === true; await db.set('users/' + u.key, rec); return json(200, { user: pubUser({ ...rec }) }); }
+    if (p === '/api/auth/password' && m === 'POST') return await setPassword(db, req, u);
     if (p === '/api/auth/logout' && m === 'POST') { const tok = (req.headers.get('authorization') || '').slice(7).trim(); if (tok) await db.del('sessions/' + sha(tok)); return json(200, { ok: true }); }
     if (p === '/api/threads' && m === 'GET') return await listThreads(db, req, u);
     if (p === '/api/threads' && m === 'POST') return await createThread(db, req, u);
