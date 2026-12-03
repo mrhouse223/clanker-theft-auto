@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your profile · Cockstar Games</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/cockstar-128.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0b0b0c; --card: #141418; --ink: #fff; --dim: rgba(255,255,255,.6); --faint: rgba(255,255,255,.38); --line: rgba(255,255,255,.09); --cyan: #00e6e6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  button, input { font: inherit; color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  .top { position: sticky; top: 0; z-index: 50; background: rgba(11,11,12,.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .top .wrap { height: 60px; display: flex; align-items: center; gap: 22px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-style: italic; font-size: 17px; }
+  .logo img { width: 34px; height: 34px; border-radius: 8px; }
+  .nav { display: flex; gap: 4px; } .nav a { padding: 8px 12px; border-radius: 6px; font-weight: 600; font-size: 14px; color: var(--dim); } .nav a:hover, .nav a.on { color: #fff; background: rgba(255,255,255,.06); }
+  .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 16px; border-radius: 999px; font-weight: 800; font-size: 14px; border: 1px solid var(--line); background: none; cursor: pointer; white-space: nowrap; }
+  .pill.cyan { background: var(--cyan); color: #04201f; border-color: var(--cyan); }
+  .pill:disabled { opacity: .5; cursor: default; }
+  .banner { height: 130px; background: linear-gradient(90deg, rgba(11,11,12,.9), rgba(11,11,12,.3)), url('assets/shots/night.jpg') center 40% / cover; border-bottom: 1px solid var(--line); }
+  .page { max-width: 640px; margin: 0 auto; padding: 0 20px 60px; }
+  .head { display: flex; align-items: flex-end; gap: 16px; margin-top: -40px; margin-bottom: 22px; }
+  .av { width: 88px; height: 88px; border-radius: 50%; border: 4px solid var(--bg); background: linear-gradient(135deg, #00e6e6, #0a6d6d); display: grid; place-items: center; font-weight: 900; font-size: 38px; color: #04201f; flex: none; }
+  .head h1 { margin: 0 0 4px; font-size: 28px; font-weight: 900; letter-spacing: -.5px; word-break: break-all; } .head .tag { color: var(--dim); font-size: 14px; margin-bottom: 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 17px; font-weight: 800; } .card p.sub { margin: 0 0 16px; color: var(--dim); font-size: 14px; line-height: 1.5; }
+  dl { display: grid; grid-template-columns: 130px 1fr; gap: 10px 14px; margin: 0; font-size: 14px; } dt { color: var(--faint); font-weight: 600; } dd { margin: 0; word-break: break-all; }
+  label.f { display: block; margin: 0 0 12px; font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: rgba(255,255,255,.55); }
+  .pw { position: relative; }
+  .pw input { display: block; width: 100%; margin-top: 6px; padding: 12px 64px 12px 13px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: #0d0d10; font-size: 16px; outline: none; text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .pw input:focus { border-color: var(--cyan); }
+  .pw button { position: absolute; right: 8px; bottom: 9px; background: none; border: 0; color: rgba(255,255,255,.55); font-weight: 700; font-size: 12px; letter-spacing: .4px; cursor: pointer; padding: 4px 6px; }
+  .msg { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: #ff6b7d; } .msg.ok { color: #7CFC8A; }
+  .chk { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; line-height: 1.4; } .chk input { width: 18px; height: 18px; accent-color: var(--cyan); margin: 1px 0 0; flex: none; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .empty { text-align: center; padding: 40px 20px; } .empty p { color: var(--dim); }
+  .hidden { display: none !important; }
+  @media (max-width: 860px) { .nav { display: none; } }
+  @media (max-width: 520px) { dl { grid-template-columns: 1fr; gap: 2px; } dd { margin-bottom: 10px; } .head h1 { font-size: 22px; } .av { width: 72px; height: 72px; font-size: 30px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="./"><img src="assets/cockstar.webp" alt="">Cockstar Games</a>
+    <nav class="nav"><a href="./#games">Games</a><a href="./#newswire">Newswire</a><a href="blog.html">Blog</a><a class="on" href="profile.html">Profile</a></nav>
+    <div class="spacer"></div>
+    <a class="pill cyan" href="play.html">Play the beta</a>
+  </div>
+</header>
+<div class="banner"></div>
+<div class="page">
+  <div id="out" class="card empty hidden">
+    <h2>You're not signed in</h2>
+    <p>Log in to see your profile and change your password.</p>
+    <button class="pill cyan" id="btn-login" type="button">Log in</button>
+  </div>
+  <div id="in" class="hidden">
+    <div class="head"><div class="av" id="av"></div><div><h1 id="name"></h1><div class="tag" id="since"></div></div></div>
+    <div class="card">
+      <h2>Account</h2>
+      <p class="sub">Your username shows on the community board. Your email stays private.</p>
+      <dl><dt>Username</dt><dd id="d-user"></dd><dt>Email</dt><dd id="d-email"></dd><dt>Password</dt><dd id="d-pw"></dd></dl>
+    </div>
+    <div class="card">
+      <h2 id="pw-title">Change password</h2>
+      <p class="sub" id="pw-sub">At least 8 characters. You'll use it with your email or username to log in.</p>
+      <form id="pw-form" novalidate>
+        <input type="text" name="username" autocomplete="username" id="pw-user" style="display:none" aria-hidden="true" tabindex="-1">
+        <label class="f pw" id="cur-wrap">Current password<input type="password" id="pw-cur" autocomplete="current-password" maxlength="200"><button type="button" data-eye="pw-cur">SHOW</button></label>
+        <label class="f pw">New password<input type="password" id="pw-new" autocomplete="new-password" maxlength="200" placeholder="At least 8 characters"><button type="button" data-eye="pw-new">SHOW</button></label>
+        <label class="f pw">Confirm new password<input type="password" id="pw-new2" autocomplete="new-password" maxlength="200"><button type="button" data-eye="pw-new2">SHOW</button></label>
+        <button class="pill cyan" id="pw-go" type="submit">Save password</button>
+        <div class="msg" id="pw-msg" role="alert"></div>
+      </form>
+      <p class="sub" id="forgot-note" style="margin:12px 0 0;font-size:13px">Forgot your current password? Sign out, choose <b>Log in</b>, then <b>Forgot password?</b> to get an email code and set a new one.</p>
+    </div>
+    <div class="card">
+      <h2>Email</h2>
+      <label class="chk"><input type="checkbox" id="updates"><span>Email me CTA updates and Cockstar Games news</span></label>
+    </div>
+    <div class="row"><a class="pill" href="play.html">Back to the game</a><a class="pill" href="blog.html">Blog</a><button class="pill" id="btn-out" type="button">Sign out</button></div>
+  </div>
+</div>
+<script src="js/account.js"></script>
+<script>
+(async () => {
+  const A = window.CTAAccount, $ = (id) => document.getElementById(id);
+  document.querySelectorAll('[data-eye]').forEach((b) => b.addEventListener('click', () => { const i = $(b.dataset.eye), show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.textContent = show ? 'HIDE' : 'SHOW'; }));
+  function render(u) {
+    $('out').classList.toggle('hidden', !!u); $('in').classList.toggle('hidden', !u);
+    if (!u) return;
+    $('av').textContent = u.username[0].toUpperCase(); $('name').textContent = u.username; $('pw-user').value = u.username;
+    $('since').textContent = u.created ? 'Playing since ' + new Date(u.created).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '';
+    $('d-user').textContent = u.username; $('d-email').textContent = u.email; $('d-pw').textContent = u.hasPassword ? 'Set' : 'Not set yet (you log in with email codes)';
+    const needCur = u.hasPassword && !u.canSkipCurrent;
+    $('cur-wrap').classList.toggle('hidden', !needCur); $('forgot-note').classList.toggle('hidden', !needCur);
+    $('pw-title').textContent = u.hasPassword ? 'Change password' : 'Add a password';
+    $('updates').checked = !!u.updates;
+  }
+  $('btn-login').addEventListener('click', () => A.open({ mode: 'login', onDone: (u) => render(u) }));
+  $('btn-out').addEventListener('click', async () => { await A.logout(); render(null); });
+  $('updates').addEventListener('change', async (e) => { const cb = e.target, r = await A.api('/api/me', { method: 'PATCH', body: { updates: cb.checked } }); if (r.ok) A.setSession(A.token, { ...A.user, ...r.user }); else cb.checked = !cb.checked; });
+  $('pw-form').addEventListener('submit', async (e) => {
+    e.preventDefault(); const msg = $('pw-msg'), go = $('pw-go'); msg.className = 'msg';
+    const cur = $('pw-cur').value, nw = $('pw-new').value, nw2 = $('pw-new2').value, needCur = !$('cur-wrap').classList.contains('hidden');
+    if (needCur && !cur) return (msg.textContent = 'Enter your current password.');
+    if (nw.length < 8) return (msg.textContent = 'New passwords need at least 8 characters.');
+    if (nw !== nw2) return (msg.textContent = "The new passwords don't match.");
+    go.disabled = true; go.textContent = 'Saving…';
+    const r = await A.api('/api/auth/password', { method: 'POST', body: { password: nw, current: needCur ? cur : undefined } });
+    go.disabled = false; go.textContent = 'Save password';
+    if (!r.ok) { msg.textContent = r.error; return; }
+    ['pw-cur', 'pw-new', 'pw-new2'].forEach((id) => ($(id).value = ''));
+    A.setSession(A.token, r.user); render(r.user); msg.className = 'msg ok'; msg.textContent = 'Password saved.';
+  });
+  const cfg = await A.loadConfig();
+  if (A.user) render(A.user);   // remembered on this device: show right away
+  const u = A.token ? await A.refresh() : null;
+  render(u);
+  if (!u && !cfg.offline && cfg.accounts) A.open({ mode: 'login', reason: '', onDone: (x) => render(x) });
+})();
+</script>
+</body>
+</html>

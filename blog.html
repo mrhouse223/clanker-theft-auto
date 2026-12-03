@@ -118,10 +118,10 @@
     const w = $('who'); w.textContent = '';
     const sa = $('side-acct'); sa.textContent = '';
     if (A.user) {
-      w.append(h('span', {}, 'u/', h('b', { text: A.user.username })), h('button', { cls: 'pill', type: 'button', text: 'Sign out', on: { click: async () => { await A.logout(); renderWho(); route(); } } }));
+      w.append(h('a', { href: 'profile.html', title: 'Your profile' }, 'u/', h('b', { text: A.user.username })), h('button', { cls: 'pill', type: 'button', text: 'Sign out', on: { click: async () => { await A.logout(); renderWho(); route(); } } }));
       const cb = h('input', { type: 'checkbox' }); cb.checked = !!A.user.updates;
       cb.addEventListener('change', async () => { const r = await A.api('/api/me', { method: 'PATCH', body: { updates: cb.checked } }); if (r.ok) A.setSession(A.token, r.user); else cb.checked = !cb.checked; });
-      sa.append(h('h3', { text: 'Your account' }), h('p', {}, 'Signed in as ', h('b', { text: A.user.username }), h('br'), h('span', { style: 'color:var(--faint);font-size:13px', text: A.user.email })), h('label', { cls: 'chk' }, cb, h('span', { text: 'Email me CTA updates' })));
+      sa.append(h('h3', { text: 'Your account' }), h('p', {}, 'Signed in as ', h('b', { text: A.user.username }), ' · ', h('a', { href: 'profile.html', style: 'color:var(--cyan);font-weight:700', text: 'Profile' }), h('br'), h('span', { style: 'color:var(--faint);font-size:13px', text: A.user.email })), h('label', { cls: 'chk' }, cb, h('span', { text: 'Email me CTA updates' })));
     } else {
       if (canPost()) w.append(h('button', { cls: 'pill', type: 'button', text: 'Log in', on: { click: () => A.open({ mode: 'login', onDone: () => { renderWho(); route(); } }) } }));
       sa.append(h('h3', { text: 'Join the board' }), h('p', { text: 'Create a free account to post, comment and vote. Same account you play with.' }), h('button', { cls: 'pill cyan', type: 'button', text: 'Sign up', on: { click: () => needAccount('', () => route()) } }));

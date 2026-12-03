@@ -59,9 +59,9 @@ async function authUser(db, req) {
   const u = await db.get('users/' + s.user); if (!u) return null;
   // Sliding sessions: anyone who keeps playing stays signed in.
   if (s.exp - now() < SESSION_TTL - SESSION_RENEW) { s.exp = now() + SESSION_TTL; await db.set(sk, s); }
-  return { ...u, key: s.user };
+  return { ...u, key: s.user, sess: s };
 }
-const pubUser = (u) => ({ username: u.username, hasPassword: !!u.pw, updates: !!u.updates, created: u.created, email: u.email.replace(/^(.)(.*)(@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c) });
+const pubUser = (u) => ({ username: u.username, canSkipCurrent: !!(u.sess && u.sess.via === 'code' && now() - u.sess.created < 15 * 60e3), hasPassword: !!u.pw, updates: !!u.updates, created: u.created, email: u.email.replace(/^(.)(.*)(@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c) });
 const hot = (score, created) => { const s = Math.sign(score) * Math.log10(Math.max(1, Math.abs(score))); return s + (created - 1767225600000) / 45000e3; };
 
 // ---------------------------------------------------------------- auth
@@ -118,13 +118,13 @@ async function authVerify(db, req, context) {
   } else {
     const owner = await db.get('emails/' + eh); if (!owner) return bad('No account with that email.', 404); ukey = owner.user;
   }
-  return await newSession(db, ukey);
+  return await newSession(db, ukey, 'code');
 }
-async function newSession(db, ukey) {
+async function newSession(db, ukey, via) {
   const token = crypto.randomBytes(32).toString('base64url');
-  await db.set('sessions/' + sha(token), { user: ukey, exp: now() + SESSION_TTL, created: now() });
+  await db.set('sessions/' + sha(token), { user: ukey, exp: now() + SESSION_TTL, created: now(), via });
   const u = await db.get('users/' + ukey);
-  return json(200, { token, user: pubUser(u) });
+  return json(200, { token, user: pubUser({ ...u, sess: { via, created: now() } }) });
 }
 // Log in with email or username + password.
 async function authLogin(db, req, context) {
@@ -138,13 +138,20 @@ async function authLogin(db, req, context) {
   if (u && await limited(db, 'login-user:' + ukey, 10, 3600e3)) return bad('Too many wrong passwords for this account. Use an email code, or try again in an hour.', 429);
   if (u && !u.pw) { await scrypt(pw, 'x'.repeat(16)); return bad('This account has no password yet. Use "Email me a code" and you can set one after.', 409); }
   if (!(await checkPw(pw, u && u.pw)) || !u) return bad('Wrong email/username or password.', 401);
-  return await newSession(db, ukey);
+  return await newSession(db, ukey, 'password');
 }
 async function setPassword(db, req, u) {
   if (!u) return bad('Not signed in.', 401);
   if (await limited(db, 'setpw:' + u.key, 10, 3600e3)) return bad('Too many changes. Try again later.', 429);
   const b = await body(req); const pp = pwProblem(b.password); if (pp) return bad(pp);
-  const rec = await db.get('users/' + u.key); rec.pw = await hashPw(b.password); await db.set('users/' + u.key, rec);
+  const rec = await db.get('users/' + u.key);
+  // Changing an existing password needs the current one, except just after an email-code sign-in (the "forgot password" path).
+  const freshCode = u.sess && u.sess.via === 'code' && now() - u.sess.created < 15 * 60e3;
+  if (rec.pw && !freshCode) {
+    if (typeof b.current !== 'string' || !b.current) return bad('Enter your current password.');
+    if (!(await checkPw(b.current, rec.pw))) return bad("Your current password isn't right.", 401);
+  }
+  rec.pw = await hashPw(b.password); await db.set('users/' + u.key, rec);
   return json(200, { user: pubUser(rec) });
 }
 
