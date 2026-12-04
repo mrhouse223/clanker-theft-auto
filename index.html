@@ -74,6 +74,8 @@
   .ca-mc b { font: 400 20px 'Anton', sans-serif; letter-spacing: .5px; color: #fff; } .ca-mc .up { color: #16c784; font-weight: 700; } .ca-mc .down { color: #ff5c6c; font-weight: 700; }
   .ca-mc .dot { width: 8px; height: 8px; border-radius: 50%; background: #16c784; box-shadow: 0 0 0 0 rgba(22,199,132,.6); animation: livepulse 1.8s infinite; } @keyframes livepulse { 70% { box-shadow: 0 0 0 7px rgba(22,199,132,0); } 100% { box-shadow: 0 0 0 0 rgba(22,199,132,0); } }
   .ca-mc a { margin-left: auto; color: var(--cyan); font-weight: 700; font-size: 12px; text-decoration: none; }
+  .ca-buy { flex: none; padding: 8px 14px; border-radius: 6px; background: #16c784; color: #04201a; font-weight: 800; font-size: 13px; text-decoration: none; white-space: nowrap; } .ca-buy:hover { filter: brightness(1.08); }
+  @media (max-width: 520px) { .ca-row { flex-wrap: wrap; } .ca-row code { flex-basis: 100%; } .ca-row button, .ca-buy { flex: 1; text-align: center; } }
   .ca-note { margin-top: 6px; font-size: 11px; color: rgba(255,255,255,.5); }
   .platforms span { padding: 5px 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; background: rgba(0,0,0,.28); }
 
@@ -229,7 +231,7 @@
       <a class="pill ghost" href="#newswire">Newswire</a>
     </div>
     <div class="platforms"><span>Desktop</span><span>Phone · landscape</span><span>No install</span><span>Free account</span><span>Open beta</span></div>
-    <div class="ca" id="ca"><div class="ca-label"><b>Real $TYLER CA</b><span>Base Network</span></div><div class="ca-row"><code id="ca-addr">0x85645b86243886b7c7c1DA6288571F8bEa6fC035</code><button type="button" id="ca-copy" aria-label="Copy contract address">Copy</button></div><div class="ca-mc" id="ca-mc"><span class="dot"></span><span>Market cap</span><b id="ca-mc-val">loading…</b><span id="ca-mc-chg"></span><a id="ca-mc-link" href="https://dexscreener.com/base/0x85645b86243886b7c7c1DA6288571F8bEa6fC035" target="_blank" rel="noopener">Live on DexScreener ↗</a></div><div class="ca-note">Not financial advice. Crypto is risky; only use what you can afford to lose.</div></div>
+    <div class="ca" id="ca"><div class="ca-label"><b>Real $TYLER CA</b><span>Base Network</span></div><div class="ca-row"><code id="ca-addr">0x85645b86243886b7c7c1DA6288571F8bEa6fC035</code><button type="button" id="ca-copy" aria-label="Copy contract address">Copy</button><a class="ca-buy" href="https://yolo.family" target="_blank" rel="noopener">Buy $TYLER ↗</a></div><div class="ca-mc" id="ca-mc"><span class="dot"></span><span>Market cap</span><b id="ca-mc-val">loading…</b><span id="ca-mc-chg"></span><a id="ca-mc-link" href="https://dexscreener.com/base/0x85645b86243886b7c7c1DA6288571F8bEa6fC035" target="_blank" rel="noopener">Live on DexScreener ↗</a></div><div class="ca-note">Not financial advice. Crypto is risky; only use what you can afford to lose.</div></div>
   </div>
 </section>
 
