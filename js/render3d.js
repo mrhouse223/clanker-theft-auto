@@ -234,8 +234,8 @@ window.Render3D = function (api) {
     for (const b of D.buildings) {
       const r = b.p; let cx = 0, cy = 0; for (let i = 0; i < r.length; i += 2) { cx += r[i]; cy += r[i + 1]; } cx /= r.length / 2; cy /= r.length / 2;
       const seed = ((r[0] * 7 + r[1] * 13) % 1000 + 1000) % 1000 / 1000, h = b.h;
-      const facade = b.s === 'tower' ? 'glass' : b.s === 'warehouse' ? 'plain' : (b.s === 'triple' || b.s === 'small') ? 'triple' : 'brick';
-      const wall = facade === 'triple' ? SIDING[Math.floor(seed * SIDING.length)] : facade === 'brick' ? BRICK[Math.floor(seed * 6)] : facade === 'glass' ? '#7fa6c4' : '#8f8a80';
+      const facade = b.s === 'granite' ? 'granite' : b.s === 'tower' ? 'glass' : b.s === 'warehouse' ? 'plain' : (b.s === 'triple' || b.s === 'small') ? 'triple' : 'brick';
+      const wall = facade === 'granite' ? ['#9a9fa4', '#8a8f94', '#a3a29a'][Math.floor(seed * 3)] : facade === 'triple' ? SIDING[Math.floor(seed * SIDING.length)] : facade === 'brick' ? BRICK[Math.floor(seed * 6)] : facade === 'glass' ? '#7fa6c4' : '#8f8a80';
       const roofC = facade === 'triple' ? '#4a4a4e' : facade === 'glass' ? '#3d4f5e' : '#3f3a38';
       const geo = new THREE.ExtrudeGeometry(shapeList([[r]]), { depth: h, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
@@ -253,6 +253,7 @@ window.Render3D = function (api) {
     const maps = { triple: clapTex, brick: brickTex, glass: winTex, plain: winTex };
     const mats = {};
     for (const f of Object.keys(maps)) { mats[f] = track(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, map: maps[f], emissive: '#ffcf7a', emissiveMap: winLit, emissiveIntensity: 0 })); bldgMats.push(mats[f]); }
+    mats.granite = track(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true }));
     mats.roof = track(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true }));
     for (const [key, B] of acc) {
       const g = track(new THREE.BufferGeometry());
@@ -260,6 +261,37 @@ window.Render3D = function (api) {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3));
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mats[key.split('|')[1]]); m.castShadow = true; m.receiveShadow = true; zone.add(m);
+    }
+    // storefronts: sign, awning and a neon strip over the door, facing the street
+    const NEON = { packie: '#ffd25a', bar: '#5ad1ff', food: '#ff7a4f', cafe: '#e0b07a', pharmacy: '#ff4b5c', bank: '#7cfc8a' };
+    for (const p of G.world.places || []) {
+      const col = NEON[p.k] || '#ffd25a', dx = Math.cos(p.a), dz = Math.sin(p.a), bx = p.x + dx * 4, bz = p.y + dz * 4;
+      const aw = new THREE.Mesh(GEO.box, lam(p.k === 'packie' ? '#2f6b3a' : AWNING[Math.floor((p.x * 13 + p.y) % AWNING.length)])); aw.scale.set(16, 2.5, 74); aw.rotation.y = -p.a; aw.rotation.z = 0; aw.position.set(bx, 40, bz); aw.castShadow = !mobile; zone.add(aw);
+      const neon = new THREE.Mesh(GEO.box, glow(col, 1.4)); neon.scale.set(2, 4, 66); neon.rotation.y = -p.a; neon.position.set(bx - dx * 6, 50, bz - dz * 6); zone.add(neon);
+      neonPos.push({ x: bx, y: 48, z: bz, color: new THREE.Color(col), kind: p.k === 'packie' ? 'packie' : 'shop' });
+      const sp = textSprite(p.n.toUpperCase(), { font: '"Permanent Marker", cursive', color: col, glow: col, size: p.k === 'packie' ? 19 : 15 }); sp.position.set(bx + dx * 8, 62, bz + dz * 8); zone.add(sp); zoneRes.push(sp.material.map, sp.material);
+    }
+    // memorials
+    const marble = lam('#ecebe4'), gran = lam('#8a8f94'), dark = lam('#2b2d31'), bronze = lam('#5b6b52');
+    const put = (mat, x, y, z, sx, sy, sz, geo) => { const m = new THREE.Mesh(geo || GEO.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; zone.add(m); return m; };
+    const label = (t, x, y, z) => { const sp = textSprite(t, { font: '"Pirata One", serif', color: '#ffffff', size: 24 }); sp.position.set(x, y, z); zone.add(sp); zoneRes.push(sp.material.map, sp.material); };
+    const flag = (x, z, h) => { put(M.chrome, x, h / 2, z, 1.5, h, 1.5, GEO.cyl); put(lam('#b22234', { emissive: '#2a0808' }), x + 12, h - 10, z, 24, 14, 1); };
+    for (const m of G.world.memorials || []) {
+      const x = m.x, z = m.y;
+      if (m.k === 'dorchester') {   // the white marble tower on Dorchester Heights
+        put(gran, x, 8, z, 90, 16, 90); put(marble, x, 36, z, 64, 40, 64); put(marble, x, 236, z, 38, 360, 38);
+        put(marble, x, 422, z, 30, 12, 30); put(marble, x, 450, z, 22, 44, 22, GEO.cyl); put(marble, x, 474, z, 22, 18, 22, GEO.sphere); put(marble, x, 500, z, 4, 40, 4, GEO.cone);
+        for (const [ox, oz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put(marble, x + ox * 14, 446, z + oz * 14, 3, 36, 3, GEO.cyl);
+        label('DORCHESTER HEIGHTS', x, 560, z);
+      } else if (m.k === 'farragut') {   // Admiral Farragut on his pedestal at Marine Park
+        put(gran, x, 4, z, 46, 8, 46); put(gran, x, 34, z, 30, 52, 30); put(bronze, x, 82, z, 7, 44, 7, GEO.cyl); put(bronze, x, 108, z, 6, 7, 6, GEO.sphere); put(bronze, x + 7, 92, z, 2, 20, 2, GEO.cyl);
+        label('ADMIRAL FARRAGUT', x, 140, z);
+      } else if (m.k === 'vietnam') {
+        put(gran, x, 3, z, 60, 6, 30); put(dark, x, 26, z, 34, 42, 10); flag(x - 26, z + 10, 120); flag(x + 26, z + 10, 120);
+        label('VIETNAM MEMORIAL', x, 150, z);
+      } else if (m.k === 'stone') {
+        put(gran, x, 12, z, 18, 24, 12); flag(x + 16, z, 90);
+      } else if (m.k === 'fort') { flag(x, z, 260); label('FORT INDEPENDENCE', x, 300, z); }
     }
     // place names (parks, memorials, Castle Island)
     for (const l of G.world.labels) if (l.real) { const sp = textSprite(l.text, { font: '"Pirata One", serif', color: '#ffffff', size: 22 }); sp.position.set(l.x, 70, l.y); zone.add(sp); zoneRes.push(sp.material.map, sp.material); }

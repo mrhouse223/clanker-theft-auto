@@ -68,7 +68,7 @@
     <div class="card">
       <h2>Account</h2>
       <p class="sub">Your username shows on the community board. Your email stays private.</p>
-      <dl><dt>Username</dt><dd id="d-user"></dd><dt>Email</dt><dd id="d-email"></dd><dt>Password</dt><dd id="d-pw"></dd></dl>
+      <dl><dt>Username</dt><dd id="d-user"></dd><dt>Email</dt><dd id="d-email"></dd><dt>Password</dt><dd id="d-pw"></dd><dt>Robots scrapped</dt><dd id="d-kills"></dd></dl>
     </div>
     <div class="card">
       <h2 id="pw-title">Change password</h2>
@@ -100,7 +100,7 @@
     if (!u) return;
     $('av').textContent = u.username[0].toUpperCase(); $('name').textContent = u.username; $('pw-user').value = u.username;
     $('since').textContent = u.created ? 'Playing since ' + new Date(u.created).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '';
-    $('d-user').textContent = u.username; $('d-email').textContent = u.email; $('d-pw').textContent = u.hasPassword ? 'Set' : 'Not set yet (you log in with email codes)';
+    $('d-user').textContent = u.username; $('d-email').textContent = u.email; $('d-kills').textContent = (u.kills || 0).toLocaleString(); $('d-pw').textContent = u.hasPassword ? 'Set' : 'Not set yet (you log in with email codes)';
     const needCur = u.hasPassword && !u.canSkipCurrent;
     $('cur-wrap').classList.toggle('hidden', !needCur); $('forgot-note').classList.toggle('hidden', !needCur);
     $('pw-title').textContent = u.hasPassword ? 'Change password' : 'Add a password';

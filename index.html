@@ -58,6 +58,14 @@
   .hero .pill { padding: 14px 26px; font-size: 15px; }
   .platforms { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 22px; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--dim); }
   .ca { margin-top: 22px; max-width: 620px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(0,230,230,.35); background: rgba(0,0,0,.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .lb { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start; }
+  .lb-intro { background: #121215; border: 1px solid var(--line); border-radius: 14px; padding: 22px; } .lb-intro b { display: block; font: 400 26px 'Anton', sans-serif; letter-spacing: .5px; margin-bottom: 8px; } .lb-intro p { margin: 0 0 16px; color: var(--dim); font-size: 14px; line-height: 1.55; }
+  .lb-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; counter-reset: none; }
+  .lb-list li { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 10px; background: #121215; border: 1px solid var(--line); font-weight: 700; }
+  .lb-list .r { font: 400 20px 'Anton', sans-serif; color: var(--dim); text-align: center; } .lb-list li:nth-child(1) .r { color: #ffd24a; } .lb-list li:nth-child(2) .r { color: #d9dee5; } .lb-list li:nth-child(3) .r { color: #e0915a; }
+  .lb-list .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lb-list .k { color: var(--cyan); font-variant-numeric: tabular-nums; } .lb-list .k small { color: var(--dim); font-weight: 600; margin-left: 4px; }
+  .lb-list .lb-empty { display: block; grid-column: 1 / -1; color: var(--dim); font-weight: 500; text-align: center; padding: 26px; }
+  @media (max-width: 900px) { .lb { grid-template-columns: 1fr; } .lb-list { grid-template-columns: 1fr; } }
   .ca-label { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; } .ca-label b { font: 400 22px 'Anton', sans-serif; letter-spacing: 1px; color: var(--cyan); } .ca-label span { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,.7); }
   .ca-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
   .ca-row code { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 6px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); font: 600 13.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #fff; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
@@ -276,6 +284,16 @@
   </div>
 </section>
 
+<section id="leaderboard">
+  <div class="wrap">
+    <div class="sec-head"><h2>Leaderboard</h2><a href="play.html">Get on the board →</a></div>
+    <div class="lb">
+      <div class="lb-intro"><b>Most robots scrapped</b><p>Every gang member, cop drone and Boston Dynamics goon you scrap counts while you're signed in. Civilians don't count.</p><a class="pill cyan" href="play.html">Play now</a></div>
+      <ol class="lb-list" id="lb-list"><li class="lb-empty">Loading the board…</li></ol>
+    </div>
+  </div>
+</section>
+
 <section id="newswire">
   <div class="wrap">
     <div class="sec-head"><h2>Newswire</h2><a href="https://github.com/mrhouse223/clanker-theft-auto/commits/main" rel="noopener">All updates →</a></div>
@@ -284,7 +302,7 @@
       <article class="post"><img src="assets/cover.webp" alt=""><div class="body"><div class="kicker">Beta</div><h3>Clanker Theft Auto I is live in open beta</h3><p>Chapter 1, South Boston: red-and-gold Compton Dynamics vs white Boston Dynamics. Desktop and phone (landscape, always), no install, free account. Things will break; tell us.</p><time>December 2026</time></div></article>
       <article class="post"><img src="assets/shots/mission.jpg" alt=""><div class="body"><div class="kicker">Update</div><h3>Meet Luclanka: the simp update</h3><p>Tommy has a girlfriend now. She follows him everywhere, rides shotgun, and her six errands replace the Pager jobs: shopping, a mani-pedi, an open house, a baby shower, brunch, and her ex. Respect is now LUV.</p><time>December 2026</time></div></article>
       <article class="post"><img src="assets/shots/night.jpg" alt=""><div class="body"><div class="kicker">Update</div><h3>Turf wars, homies and real music</h3><p>Block-by-block gang wars, recruitable crew who do drive-bys, lowriders, motorcycles, a weapon wheel, and Ruthless Radio playing Eazy-E.</p><time>December 2026</time></div></article>
-      <article class="post"><img src="assets/shots/court.jpg" alt=""><div class="body"><div class="kicker">In development</div><h3>Next up: the real South Boston</h3><p>The street grid, 6,600 buildings, the harbor and Castle Island, built from OpenStreetMap data. The map pipeline is done; the engine work is next.</p><time>In progress</time></div></article>
+      <article class="post"><img src="assets/shots/court.jpg" alt=""><div class="body"><div class="kicker">Update</div><h3>The real South Boston is here</h3><p>Broadway from Dorchester Street to L Street, City Point and Castle Island, built from OpenStreetMap data: real streets and buildings, Dorchester Heights, the Farragut statue, corner spas you can walk into, and a street sign on your HUD so you always know where you are. Missions move over next.</p><time>In progress</time></div></article>
     </div>
   </div>
 </section>
@@ -315,7 +333,7 @@
   <div class="wrap">
     <div class="row">
       <a class="logo" href="./"><img src="assets/cockstar.webp" alt="">Cockstar Games</a>
-      <div class="links"><a href="#games">Games</a><a href="#route">Route</a><a href="#newswire">Newswire</a><a href="#screens">Screens</a><a href="blog.html">Blog</a><a href="profile.html">Profile</a><a href="play.html">Play</a><a href="https://github.com/mrhouse223/clanker-theft-auto" rel="noopener">GitHub</a></div>
+      <div class="links"><a href="#games">Games</a><a href="#route">Route</a><a href="#newswire">Newswire</a><a href="#screens">Screens</a><a href="#leaderboard">Leaderboard</a><a href="blog.html">Blog</a><a href="profile.html">Profile</a><a href="play.html">Play</a><a href="https://github.com/mrhouse223/clanker-theft-auto" rel="noopener">GitHub</a></div>
     </div>
     <div class="legal">© 2026 Cockstar Games. A fan-made parody project: not affiliated with or endorsed by Rockstar Games, Take-Two Interactive, Unitree, Boston Dynamics or Compton Dynamics. $TYLER and the ERS are fictional and exist only in the game. $CTA (contract address CRVohvMwN97RFANQyhZeenCB2sbw5vnV5tjGkqxYpump) is listed as the upcoming in-game currency of CTA; nothing on this site is financial advice or an offer to invest. Grand Theft Auto is a trademark of its owner. South Boston map data © OpenStreetMap contributors, ODbL.</div>
   </div>
@@ -328,6 +346,24 @@
       btn.textContent = 'Copied'; btn.classList.add('ok'); setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('ok'); }, 1600);
     });
   })();
+</script>
+<script>
+// Leaderboard: top kills from /api/leaderboard
+(async () => {
+  const list = document.getElementById('lb-list'); if (!list) return;
+  const msg = (t) => { list.innerHTML = ''; const li = document.createElement('li'); li.className = 'lb-empty'; li.textContent = t; list.appendChild(li); };
+  try {
+    const r = await fetch('/api/leaderboard', { cache: 'no-store' }); if (!r.ok) throw 0;
+    const { top } = await r.json();
+    if (!top || !top.length) return msg('Nobody on the board yet. Sign in, scrap some Boston Dynamics, and you\'re #1.');
+    list.innerHTML = '';
+    for (const e of top.slice(0, 20)) {
+      const li = document.createElement('li'), rk = document.createElement('span'), n = document.createElement('span'), k = document.createElement('span'), sm = document.createElement('small');
+      rk.className = 'r'; rk.textContent = e.rank; n.className = 'n'; n.textContent = e.u; k.className = 'k'; k.textContent = Number(e.k).toLocaleString(); sm.textContent = 'kills'; k.appendChild(sm);
+      li.append(rk, n, k); list.appendChild(li);
+    }
+  } catch (e) { msg('The leaderboard lives at cockstargames.io.'); }
+})();
 </script>
 </body>
 </html>

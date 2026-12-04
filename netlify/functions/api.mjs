@@ -61,7 +61,7 @@ async function authUser(db, req) {
   if (s.exp - now() < SESSION_TTL - SESSION_RENEW) { s.exp = now() + SESSION_TTL; await db.set(sk, s); }
   return { ...u, key: s.user, sess: s };
 }
-const pubUser = (u) => ({ username: u.username, canSkipCurrent: !!(u.sess && u.sess.via === 'code' && now() - u.sess.created < 15 * 60e3), hasPassword: !!u.pw, updates: !!u.updates, created: u.created, email: u.email.replace(/^(.)(.*)(@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c) });
+const pubUser = (u) => ({ username: u.username, kills: u.kills || 0, canSkipCurrent: !!(u.sess && u.sess.via === 'code' && now() - u.sess.created < 15 * 60e3), hasPassword: !!u.pw, updates: !!u.updates, created: u.created, email: u.email.replace(/^(.)(.*)(@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c) });
 const hot = (score, created) => { const s = Math.sign(score) * Math.log10(Math.max(1, Math.abs(score))); return s + (created - 1767225600000) / 45000e3; };
 
 // ---------------------------------------------------------------- auth
@@ -155,6 +155,27 @@ async function setPassword(db, req, u) {
   return json(200, { user: pubUser(rec) });
 }
 
+// ---------------------------------------------------------------- leaderboard (kills)
+// The game sends kills in small batches; the server caps each batch so one bad client can't run away with the board.
+const LB_KEY = 'board/kills', LB_SIZE = 100, KILLS_MAX = 60, KILLS_GAP = 15e3;
+let lbCache = { t: 0, data: null };
+async function postStats(db, req, u) {
+  if (!u) return bad('Sign in to save kills.', 401);
+  if (await limited(db, 'stats:' + u.key, 1, KILLS_GAP)) return bad('Slow down.', 429);
+  const b = await body(req); const k = Math.max(0, Math.min(KILLS_MAX, Math.floor(Number(b.kills) || 0)));
+  if (!k) return json(200, { kills: u.kills || 0 });
+  const rec = await db.get('users/' + u.key); rec.kills = (rec.kills || 0) + k; await db.set('users/' + u.key, rec);
+  const board = (await db.get(LB_KEY)) || { top: [] };
+  const top = board.top.filter((e) => e.key !== u.key); top.push({ key: u.key, u: rec.username, k: rec.kills });
+  top.sort((a, c) => c.k - a.k); board.top = top.slice(0, LB_SIZE); board.t = now(); await db.set(LB_KEY, board);
+  lbCache.data = null;
+  return json(200, { kills: rec.kills });
+}
+async function leaderboard(db) {
+  if (!lbCache.data || now() - lbCache.t > 10e3) { const b = (await db.get(LB_KEY)) || { top: [] }; lbCache = { t: now(), data: b.top.slice(0, 25).map((e, i) => ({ rank: i + 1, u: e.u, k: e.k })) }; }
+  return json(200, { top: lbCache.data });
+}
+
 // ---------------------------------------------------------------- board
 async function myVotes(db, u) { return u ? (await db.get('myvotes/' + u.key)) || {} : {}; }
 let listCache = { t: 0, all: null };
@@ -246,6 +267,7 @@ export default async (req, context) => {
       if (origin && new URL(origin).host !== url.host) return bad('Cross-site request blocked.', 403);
     }
     const db = await getDB();
+    if (p === '/api/leaderboard' && m === 'GET') return await leaderboard(db);
     if (p === '/api/auth/start' && m === 'POST') return await authStart(db, req, context);
     if (p === '/api/auth/verify' && m === 'POST') return await authVerify(db, req, context);
     if (p === '/api/auth/login' && m === 'POST') return await authLogin(db, req, context);
@@ -254,6 +276,7 @@ export default async (req, context) => {
     if (p === '/api/me' && m === 'PATCH') { if (!u) return bad('Not signed in.', 401); const b = await body(req); const rec = await db.get('users/' + u.key); rec.updates = b.updates === true; await db.set('users/' + u.key, rec); return json(200, { user: pubUser({ ...rec }) }); }
     if (p === '/api/auth/password' && m === 'POST') return await setPassword(db, req, u);
     if (p === '/api/auth/logout' && m === 'POST') { const tok = (req.headers.get('authorization') || '').slice(7).trim(); if (tok) await db.del('sessions/' + sha(tok)); return json(200, { ok: true }); }
+    if (p === '/api/stats' && m === 'POST') return await postStats(db, req, u);
     if (p === '/api/threads' && m === 'GET') return await listThreads(db, req, u);
     if (p === '/api/threads' && m === 'POST') return await createThread(db, req, u);
     if (p === '/api/vote' && m === 'POST') return await vote(db, req, u);

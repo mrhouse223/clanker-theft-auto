@@ -78,6 +78,11 @@ def node(x, y):
     if k not in nid: nid[k] = len(nodes); nodes.append([k[0], k[1]])
     return nid[k]
 edges, road_buf, walk_buf, lines = [], [], [], []
+names, name_id = [''], {'': 0}
+def nm(n):
+    n = n or ''
+    if n not in name_id: name_id[n] = len(names); names.append(n)
+    return name_id[n]
 for e in src['roads']['edges']:
     cls = 'main' if e['c'] in ('main', 'hwy') else e['c']
     if cls not in ROAD_MIN: continue
@@ -94,7 +99,7 @@ for e in src['roads']['edges']:
         c = list(seg.coords)
         ids = [node(*c[0])] + [node(*p) for p in c[1:]]
         for a, b in zip(ids, ids[1:]):
-            if a != b: edges.append([a, b, round(width / 2), 0 if cls == 'main' else 1])
+            if a != b: edges.append([a, b, round(width / 2), 0 if cls == 'main' else 1, nm(e.get('n'))])
         if cls == 'main': lines.append([v for xy in c for v in (round(xy[0]), round(xy[1]))])
 roads = unary_union(road_buf)
 walks = unary_union(walk_buf).difference(roads)
@@ -166,7 +171,7 @@ for p in src['props']:
     x, y = txp(p['x'] / 10, p['y'] / 10)
     if inplay(x, y): props.append([p['t'], round(x), round(y)])
 spots = []
-for a, b, hw, cls in edges:
+for a, b, hw, cls, _n in edges:
     if cls != 1: continue
     (ax, ay), (bx, by) = nodes[a], nodes[b]; L = math.hypot(bx - ax, by - ay)
     if L < 160: continue
@@ -186,6 +191,72 @@ for s in src['streets']:
     x, y = txp(s['x'] / 10, s['y'] / 10)
     if inplay(x, y): streets.append({'x': round(x), 'y': round(y), 'n': s['n'], 'a': round(s.get('a', 0) + math.radians(ROT), 3)})
 
+# ---- real places (OSM shops, bars, food) with parody signs, corner spas, memorials
+SRC_LAT0 = (42.325 + 42.350) / 2
+SMX, SMY = 111320.0 * math.cos(math.radians(SRC_LAT0)), 110574.0
+def ll(lat, lon): return txp((lon + 71.065) * SMX, (42.350 - lat) * SMY)
+PARODY = {'7-Eleven': '6-Twelve', 'The Island Store': 'Island Packie', 'Stop & Shop': 'Stop & Clank', 'Walgreens': 'Wallgears',
+          'Starbucks': 'Starbolts', 'CVS Pharmacy': 'CVBolt Pharmacy', 'Taco Bell': 'Taco Bolt', 'Bank of America': 'Bank of Robomerica',
+          'Eastern Bank': 'Eastern Bolt Bank', 'Caffè Nero': 'Caffè Servo', 'JP Licks': 'JP Lugnuts', "Sullivan's": "Sully's Snack Shack",
+          "Murphy's Law": "Murphy's Lube", 'Shamrock Pub': 'Shamrock Oil Pub', 'Stats Bar & Grille': 'Stats Bar & Grease',
+          'My Diner': 'My Diode Diner', 'Local 149': 'Local 1-4-Bolt', 'The Galley Diner': 'The Gearley Diner', 'Village Pizza & Grill': 'Village Pizza & Grille Plate',
+          "Annie's Bakery and Cafe": "Anode's Bakery", 'Lincoln Tavern & Restaurant': 'Lincoln Tavern & Recharge', 'Loco Taqueria & Oyster Bar': 'Loco Torque-ria',
+          'Capo': 'Capo-citor', 'Fat Baby': 'Fat Battery', 'Roza Lyons': 'Rotor Lyons', 'Petula’s': 'Petabyte’s', 'Publico': 'Publi-coil',
+          'PS Gourmet': 'PSU Gourmet', 'G Town': 'G-Torque', 'Otto Pizza': 'Auto Pizza', "Sal's On The Lagoon": "Servo Sal's on the Lagoon",
+          'Sidewalk Cafe': 'Sidewalk Circuit Cafe'}
+KIND = {'convenience': 'packie', 'alcohol': 'packie', 'supermarket': 'packie', 'deli': 'packie', 'bar': 'bar', 'pub': 'bar',
+        'restaurant': 'food', 'fast_food': 'food', 'cafe': 'cafe', 'ice_cream': 'cafe', 'pharmacy': 'pharmacy', 'chemist': 'pharmacy', 'bank': 'bank'}
+def door_for(x, y):
+    """nearest sidewalk point between the place and its street, facing the street"""
+    best = None
+    for a, b, hw, cls, n in edges:
+        (ax, ay), (bx, by) = nodes[a], nodes[b]; L2 = (bx - ax) ** 2 + (by - ay) ** 2
+        if L2 < 1: continue
+        t = max(0, min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2)); px, py = ax + (bx - ax) * t, ay + (by - ay) * t
+        d = math.hypot(x - px, y - py)
+        if best is None or d < best[0]: best = (d, px, py, hw, n)
+    d, px, py, hw, n = best
+    ux, uy = ((x - px) / d, (y - py) / d) if d > 1 else (0, 1)
+    off = hw + SIDEWALK - 4
+    return round(px + ux * off), round(py + uy * off), round(math.atan2(-uy, -ux), 3), names[n]
+places, memorials = [], []
+POIF = os.path.join(HERE, '..', 'data', 'raw', 'osm-pois.json')
+if os.path.exists(POIF):
+    for el in json.load(open(POIF))['elements']:
+        t = el.get('tags', {}); c = el.get('center') or ({'lat': el['lat'], 'lon': el['lon']} if 'lat' in el else None)
+        if not c: continue
+        x, y = ll(c['lat'], c['lon'])
+        if not inplay(x, y): continue
+        hist = t.get('historic') or t.get('memorial')
+        if hist in ('memorial', 'monument', 'fort', 'statue', 'war_memorial'):
+            n = t.get('name') or ''
+            k = 'fort' if hist == 'fort' else 'dorchester' if 'Dorchester Heights' in n else 'farragut' if 'Farragut' in n else 'vietnam' if 'Vietnam' in n else 'stone'
+            memorials.append({'k': k, 'n': n, 'x': round(x), 'y': round(y)}); continue
+        kind = KIND.get(t.get('shop') or t.get('amenity'))
+        name = t.get('name')
+        if not kind or not name: continue
+        dx, dy, a, street = door_for(x, y)
+        places.append({'n': PARODY.get(name, name), 'k': kind, 'x': dx, 'y': dy, 'a': a, 'st': street})
+# corner spas: generic corner stores on Broadway-area corners (Boston calls them "spas")
+SPA_NAMES = ['Broadway Spa', 'Corner Packie', 'Southie Variety', 'City Point Spa', 'Day Boulevard Spa', 'Two Bolts Market', 'Green Line Spa', 'Telegraph Variety']
+taken = [(p['x'], p['y']) for p in places if p['k'] == 'packie']
+deg = {}
+for a, b, hw, cls, n in edges: deg.setdefault(a, set()).add((cls, n)); deg.setdefault(b, set()).add((cls, n))
+corners = [i for i, s_ in deg.items() if any(c == 0 for c, _ in s_) and len({n for _, n in s_}) >= 2]
+R.shuffle(corners); k = 0
+for i in corners:
+    if k >= len(SPA_NAMES): break
+    x, y = nodes[i]
+    if any(math.hypot(x - tx_, y - ty_) < 1500 for tx_, ty_ in taken): continue
+    sx, sy = R.choice((-1, 1)), R.choice((-1, 1))
+    dx, dy, a, street = door_for(x + sx * 150, y + sy * 150)
+    places.append({'n': SPA_NAMES[k], 'k': 'packie', 'x': dx, 'y': dy, 'a': a, 'st': street}); taken.append((x, y)); k += 1
+# landmark buildings: the fort and anything holding a memorial get granite
+for b in blds:
+    P_ = Polygon([(b['p'][i], b['p'][i + 1]) for i in range(0, len(b['p']), 2)])
+    for m in memorials:
+        if P_.buffer(20).contains(Point(m['x'], m['y'])): b['s'] = 'granite'; b['h'] = min(b['h'], 200) if m['k'] == 'fort' else b['h']
+
 # spawn: on the sidewalk of East Broadway by L Street
 bx, by = txp(2441, 1580)
 best = min(range(len(nodes)), key=lambda i: math.hypot(nodes[i][0] - bx, nodes[i][1] - by))
@@ -197,10 +268,12 @@ out = {
     'nodes': nodes, 'edges': edges, 'lines': lines,
     'roads': rings(roads), 'walks': rings(walks), 'land': rings(land, 3), 'water': rings(water, 3),
     'parks': [{'k': k, 'p': r} for g, k in parks for r in rings(g)], 'beaches': rings(beaches), 'piers': rings(piers), 'parking': rings(parking),
+    'names': names, 'places': places, 'memorials': memorials,
     'waterRects': water_rects, 'buildings': blds, 'trees': trees, 'props': props, 'spots': spots, 'labels': labels, 'streets': streets, 'spawn': spawn,
 }
 json.dump(out, open(OUT, 'w'), separators=(',', ':'))
 from collections import Counter
 print(f'W x H = {W} x {H} units; nodes {len(nodes)}, edges {len(edges)}, buildings {len(blds)} '
       f'(boxes {sum(len(b["r"]) for b in blds)}), water rects {len(water_rects)}, trees {len(trees)}, props {Counter(p[0] for p in props)}, spots {len(spots)}')
+print('places', [(p['n'], p['k']) for p in places]); print('memorials', [(m['k'], m['n']) for m in memorials])
 print(f'{os.path.getsize(OUT) / 1e6:.2f} MB')

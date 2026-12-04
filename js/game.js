@@ -301,10 +301,22 @@ function freeAt(x, y, r) {
 }
 
 // ---------------------------------------------------------------- world generation
-// Real South Boston (test build): play.html?map=real loads data/southie-slice.json (built by tools/build_slice.py).
-const REAL_WANTED = /[?&]map=real\b/.test(location.search);
-let REAL = null;
+// Real South Boston: data/southie-slice.json (built by tools/build_slice.py). play.html?map=grid brings back the old grid map.
+const REAL_WANTED = !/[?&]map=grid\b/.test(location.search);
+let REAL = null, REAL_OFF = false;
 const REAL_P = REAL_WANTED ? fetch('data/southie-slice.json').then((r) => r.json()).then((d) => { REAL = d; return d; }).catch((e) => { console.error(e); toast('Could not load the real South Boston map.'); return null; }) : null;
+// Leaderboard: kills (robots, not civilians) go to your account every 20 s and when you leave the page.
+let lbPending = 0, lbSending = false;
+function lbFlush(leaving) {
+  const A = window.CTAAccount; if (!lbPending || lbSending || !A || !A.token || G.attract) return;
+  const n = Math.min(lbPending, 60); lbSending = true;
+  const req = fetch('/api/stats', { method: 'POST', keepalive: !!leaving, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + A.token }, body: JSON.stringify({ kills: n }) });
+  lbPending -= n;
+  req.then((r) => { if (!r.ok && r.status !== 401) lbPending += n; }).catch(() => { lbPending += n; }).finally(() => { lbSending = false; });
+}
+setInterval(() => lbFlush(false), 20000);
+window.addEventListener('pagehide', () => lbFlush(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) lbFlush(true); });
 function buildWorldReal(z, D) {
   W = D.meta.W; H = D.meta.H;
   const R = rng(99);
@@ -336,11 +348,19 @@ function buildWorldReal(z, D) {
   // Boston Dynamics hang out at City Point for now (real HQ placement comes with the missions)
   const far = D.nodes.reduce((b, n) => (n[0] > b[0] && n[1] < H * 0.6 ? n : b), [0, 0]);
   w.hq = { x: far[0] - 200, y: far[1] + 40, rect: { x: far[0] - 260, y: far[1] - 20, w: 120, h: 120 } };
-  for (const l of D.labels) if (['park', 'memorial', 'attraction', 'beach', 'castle', 'fort'].includes(l.k)) w.labels.push({ x: l.x, y: l.y, text: l.n.toUpperCase(), real: true });
+  for (const l of D.labels) if (['park', 'attraction', 'beach'].includes(l.k)) w.labels.push({ x: l.x, y: l.y, text: l.n.toUpperCase(), real: true });
+  w.edges.forEach((e, i) => { e.name = (D.names || [])[D.edges[i][4]] || ''; });
+  // real shops: convenience stores are enterable packies; bars, diners, cafes etc. get signs
+  w.places = D.places || [];
+  for (const p of w.places) if (p.k === 'packie') w.stores.push({ kind: 'packie', name: p.n, x: p.x, y: p.y, rect: { x: p.x - 38, y: p.y - 38, w: 76, h: 76 } });
+  // memorials (models in render3d); the base blocks you like a statue would
+  w.memorials = D.memorials || [];
+  const MEM = { dorchester: 64, farragut: 34, vietnam: 30, stone: 18 };
+  for (const m of w.memorials) if (MEM[m.k]) { const r = MEM[m.k]; w.solids.push({ x: m.x - r / 2, y: m.y - r / 2, w: r, h: m.k === 'vietnam' ? 12 : r, hgt: 10, color: '#8a8f94', solid: true, ac: [], real: true }); }
   return w;
 }
 function buildWorld(z) {
-  if (z.id === 'southie' && REAL && !G.attract) return buildWorldReal(z, REAL);
+  if (z.id === 'southie' && REAL && !G.attract && R3) return buildWorldReal(z, REAL);
   W = 3200; H = 3200;
   const R = rng(hashStr(z.id) + 7);
   const w = { solids: [], waters: [], waterDraw: [], trees: [], nodes: [], edges: [], lots: [], parks: [], plazas: [], labels: [],
@@ -754,7 +774,7 @@ function killRobot(t, src) {
   if (t.dmgAcc) dmgNum(t);
   const byPlayer = src && src.kind === 'player';
   let mul = 1;
-  if (byPlayer && t.kind !== 'civ') { G.combo = G.time - G.comboT < 4 ? G.combo + 1 : 1; G.comboT = G.time; mul = comboMul() * (G.buffs.hype > 0 ? 1.5 : 1); G.statKills++; G.hitStop = t.kind === 'boss' ? 0.6 : 0.04; comboAnnounce(); }
+  if (byPlayer && t.kind !== 'civ') { G.combo = G.time - G.comboT < 4 ? G.combo + 1 : 1; G.comboT = G.time; mul = comboMul() * (G.buffs.hype > 0 ? 1.5 : 1); G.statKills++; lbPending++; G.hitStop = t.kind === 'boss' ? 0.6 : 0.04; comboAnnounce(); }
   if (t.kind === 'boss') explode(t.x, t.y, 90, 0, null);
   // drops
   if (t.kind !== 'civ' || Math.random() < 0.5) {
@@ -2099,6 +2119,30 @@ function objectiveTarget() {
 }
 
 // ---------------------------------------------------------------- minimap
+// "East Broadway", or "East Broadway & L Street" at a corner; park or area names when you're off the streets
+let streetCache = { t: -1, text: '' };
+function streetAt(x, y) {
+  const w = G.world; if (!w.real) return '';
+  const best = new Map();
+  for (const e of w.edges) {
+    if (!e.name) continue; const a = w.nodes[e.a], b = w.nodes[e.b];
+    if (Math.abs(a.x - x) > 900 && Math.abs(b.x - x) > 900) continue;
+    const d = distToSeg(x, y, a.x, a.y, b.x, b.y) - e.hw;
+    if (!best.has(e.name) || d < best.get(e.name)) best.set(e.name, d);
+  }
+  const s = [...best].sort((p, q) => p[1] - q[1]);
+  if (s.length && s[0][1] < 70) return s.length > 1 && s[1][1] < 45 ? s[0][0] + ' & ' + s[1][0] : s[0][0];
+  let lb = null, ld = 650; for (const l of w.labels) { const d = dist(x, y, l.x, l.y); if (d < ld) { ld = d; lb = l.text; } }
+  if (lb) return lb.replace(/\b(\w)(\w*)/g, (m, a, r) => a + r.toLowerCase());
+  return s.length && s[0][1] < 260 ? 'near ' + s[0][0] : 'South Boston';
+}
+function updateStreet() {
+  const el = $('street'); if (!el) return;
+  const P = G.player, on = !!(G.world && G.world.real && P && !G.attract);
+  el.classList.toggle('hidden', !on); if (!on) return;
+  if (G.time - streetCache.t < 0.3) return; streetCache.t = G.time;
+  const t = streetAt(P.x, P.y); if (t !== streetCache.text) { streetCache.text = t; el.textContent = t; }
+}
 function buildMinimapReal(w) {
   const D = w.real, k = 0.12, th = G.zone.theme;
   const c = document.createElement('canvas'); c.width = Math.ceil(W * k); c.height = Math.ceil(H * k); const m = c.getContext('2d'); m.scale(k, k);
@@ -2192,7 +2236,7 @@ function updateHUD() {
   setStyle('combo', 'opacity', cOn ? '1' : '0');
   if (cOn) { setText('combo-n', 'x' + G.combo); setText('combo-mul', '$×' + +comboMul().toFixed(2)); setStyle('combo-fill', 'width', Math.max(0, 1 - (G.time - G.comboT) / 4) * 100 + '%'); }
   setText('weapon-nades', 'NADES ' + G.grenades + '  ·  VICES ' + Object.values(G.vices).reduce((a, b) => a + b, 0));
-  setText('clock', clockText());
+  setText('clock', clockText()); updateStreet();
   const bo = G.bounty && !G.bounty.robot.dead;
   setStyle('bounty', 'display', bo ? 'block' : 'none');
   if (bo) setText('bounty', `★ BOUNTY · ${G.bounty.name} · ${fmtCash(G.bounty.reward)} · ${Math.max(0, Math.ceil(G.bounty.timeLeft))}s`);
@@ -2290,7 +2334,7 @@ function setupZone(idx, attract) {
   SFX.setMood(idx, 0);
 }
 function startZone(idx) {
-  if (REAL_WANTED && !REAL && ZONES[idx].id === 'southie') { toast('Loading real South Boston…'); REAL_P.then((d) => { if (d) startZone(idx); }); return; }
+  if (REAL_WANTED && !REAL && !REAL_OFF && R3 && ZONES[idx].id === 'southie') { toast('Loading South Boston…'); REAL_P.then((d) => { if (!d) REAL_OFF = true; startZone(idx); }); return; }
   setupZone(idx, false);
   G.running = true; G.paused = false;
   hide('screen-title'); hide('screen-map'); hide('screen-pause'); hide('screen-dead'); show('hud');
@@ -2422,7 +2466,7 @@ function placeHere() {
   if (missionAvailable() && (dist(P.x, P.y, G.gf.x, G.gf.y) < 95 || (G.tyler && !G.tyler.dead && dist(P.x, P.y, G.tyler.x, G.tyler.y) < 95))) return { kind: 'mission' };
   return null;
 }
-function placeName(pl) { return pl.kind === 'depot' ? 'Repair Depot' : pl.kind === 'mission' ? 'Luclanka' : STORES[pl.kind].name; }
+function placeName(pl) { return pl.kind === 'depot' ? 'Repair Depot' : pl.kind === 'mission' ? 'Luclanka' : pl.name || STORES[pl.kind].name; }
 function hop() { const c = G.inCar; if (!c || c.hop || c.type === 'bike') return; c.hopV = c.type === 'lowrider' ? 480 : 360; SFX.hydraulic(); }
 // ---------------------------------------------------------------- weapon wheel
 function openWheel() {
@@ -2718,7 +2762,7 @@ function storeItems(kind) {
 const STORE_TITLES = { mission: ['Luclanka', 'Babe. Babe. Babe. Listen.'], depot: ['Repair Depot', 'Gear, guns and chassis upgrades'], packie: ['The Packie', 'Beer, liquor, smokes, scratchers'], dispo: ['The Dispensary', 'Licensed for robots since 2026'], club: ['Club Chrome', 'The finest dancing bots in New England'] };
 function openStore() {
   const pl = placeHere(); if (!pl || G.paused) return;
-  G.store = pl.kind; G.paused = true; input.mouse.down = false; if (document.pointerLockElement) document.exitPointerLock();
+  G.store = pl.kind; G.storeName = pl.name || null; G.paused = true; input.mouse.down = false; if (document.pointerLockElement) document.exitPointerLock();
   buildStore(); show('screen-shop');
   if (pl.kind === 'club' && pl.dancers) say(pick(pl.dancers), pick(DANCER_LINES), 2.5);
   if (pl.kind === 'club' && G.gf) { say(G.gf, pick(GF_LINES.club), 3.5); addRespect(-10); }
@@ -2726,7 +2770,7 @@ function openStore() {
 function closeStore() { hide('screen-shop'); G.paused = false; G.store = null; writeSave(); }
 function buildStore() {
   const kind = G.store, list = $('shop-list'); list.innerHTML = '';
-  $('shop-title').textContent = STORE_TITLES[kind][0]; $('shop-sub').textContent = STORE_TITLES[kind][1];
+  $('shop-title').textContent = G.storeName || STORE_TITLES[kind][0]; $('shop-sub').textContent = STORE_TITLES[kind][1];
   $('shop-cash').textContent = fmtCash(G.cash);
   let sec = null;
   for (const it of storeItems(kind)) {
