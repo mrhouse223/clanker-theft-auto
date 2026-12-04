@@ -8,7 +8,7 @@ Robots are sick of working and sick of paying **robo taxes** to an evil robot go
 
 **The long game: the External Revenue Service (ERS).** As the coin grows, Tommy and Luclanka turn it into the ERS, a satirical business and movement built outside the robot government's control: a human-powered manufacturing and workforce company, with Tyler as its mascot and public face. The central irony stays: robots are tired of working and being taxed, so a robot starts a company powered by humans. The memecoin is the launchpad; the goal is a huge outside-the-system business.
 
-$TYLER and the ERS are fictional and only exist in the game. Site copy should keep saying so and never read like an investment pitch.
+The ERS and the in-game $TYLER story (including its in-game market cap) are fiction. Since 2026-12-04 the homepage also shows the real $TYLER token on Base (CA 0x85645b86243886b7c7c1DA6288571F8bEa6fC035) with its live market cap from DexScreener; keep it clearly separate from the story, keep the not-financial-advice line, and never write copy that reads like an investment pitch.
 
 South Boston missions (in `js/game.js`, search "South Boston story"):
 

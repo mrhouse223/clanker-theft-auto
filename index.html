@@ -70,6 +70,10 @@
   .ca-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
   .ca-row code { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 6px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); font: 600 13.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #fff; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
   .ca-row button { flex: none; padding: 8px 14px; border-radius: 6px; border: 0; background: var(--cyan); color: #04201f; font-weight: 800; font-size: 13px; cursor: pointer; } .ca-row button.ok { background: #16c784; }
+  .ca-mc { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; font-size: 13px; color: rgba(255,255,255,.75); }
+  .ca-mc b { font: 400 20px 'Anton', sans-serif; letter-spacing: .5px; color: #fff; } .ca-mc .up { color: #16c784; font-weight: 700; } .ca-mc .down { color: #ff5c6c; font-weight: 700; }
+  .ca-mc .dot { width: 8px; height: 8px; border-radius: 50%; background: #16c784; box-shadow: 0 0 0 0 rgba(22,199,132,.6); animation: livepulse 1.8s infinite; } @keyframes livepulse { 70% { box-shadow: 0 0 0 7px rgba(22,199,132,0); } 100% { box-shadow: 0 0 0 0 rgba(22,199,132,0); } }
+  .ca-mc a { margin-left: auto; color: var(--cyan); font-weight: 700; font-size: 12px; text-decoration: none; }
   .ca-note { margin-top: 6px; font-size: 11px; color: rgba(255,255,255,.5); }
   .platforms span { padding: 5px 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; background: rgba(0,0,0,.28); }
 
@@ -225,7 +229,7 @@
       <a class="pill ghost" href="#newswire">Newswire</a>
     </div>
     <div class="platforms"><span>Desktop</span><span>Phone · landscape</span><span>No install</span><span>Free account</span><span>Open beta</span></div>
-    <div class="ca" id="ca"><div class="ca-label"><b>CA</b><span>$CTA · the upcoming in-game currency of CTA</span></div><div class="ca-row"><code id="ca-addr">CRVohvMwN97RFANQyhZeenCB2sbw5vnV5tjGkqxYpump</code><button type="button" id="ca-copy" aria-label="Copy contract address">Copy</button></div><div class="ca-note">Not financial advice. Crypto is risky; only use what you can afford to lose.</div></div>
+    <div class="ca" id="ca"><div class="ca-label"><b>Real $TYLER CA</b><span>Base Network</span></div><div class="ca-row"><code id="ca-addr">0x85645b86243886b7c7c1DA6288571F8bEa6fC035</code><button type="button" id="ca-copy" aria-label="Copy contract address">Copy</button></div><div class="ca-mc" id="ca-mc"><span class="dot"></span><span>Market cap</span><b id="ca-mc-val">loading…</b><span id="ca-mc-chg"></span><a id="ca-mc-link" href="https://dexscreener.com/base/0x85645b86243886b7c7c1DA6288571F8bEa6fC035" target="_blank" rel="noopener">Live on DexScreener ↗</a></div><div class="ca-note">Not financial advice. Crypto is risky; only use what you can afford to lose.</div></div>
   </div>
 </section>
 
@@ -259,7 +263,7 @@
     <div class="ers">
       <div class="ers-head"><b>ERS</b><span>External Revenue Service</span></div>
       <p>The coin starts as a goofy rebellion against robo taxes. As it grows, Tommy and Luclanka turn it into the <b>External Revenue Service</b>: a company built completely outside the robot government's reach. The ERS makes things and hires a <b>human</b> workforce, with Tyler as its mascot and public face. Yes, a robot starts a company that runs on humans, because robots are tired of working. That's the joke. That's the whole plan.</p>
-      <p class="fine">$TYLER and the ERS are story elements that only exist inside the game. Not a real company, not an investment.</p>
+      <p class="fine">The ERS is a story element that only exists inside the game: not a real company. The $TYLER market cap you pump in the game is part of the story and separate from the real $TYLER token. Nothing here is financial advice.</p>
     </div>
     <ol class="route">
       <li class="live"><span class="n">01</span><div><b>South Boston</b><em>Massachusetts</em><p>Sick of robo taxes, Tommy buys Tyler with his last dollar, pays Luclanka's rent with a memecoin, and starts the feud with Boston Dynamics.</p></div><span class="st">Playable</span></li>
@@ -336,7 +340,7 @@
       <a class="logo" href="./"><img src="assets/cockstar.webp" alt="">Cockstar Games</a>
       <div class="links"><a href="#games">Games</a><a href="#route">Route</a><a href="#newswire">Newswire</a><a href="#screens">Screens</a><a href="#leaderboard">Leaderboard</a><a href="blog.html">Blog</a><a href="profile.html">Profile</a><a href="play.html">Play</a><a href="https://github.com/mrhouse223/clanker-theft-auto" rel="noopener">GitHub</a></div>
     </div>
-    <div class="legal">© 2026 Cockstar Games. A fan-made parody project: not affiliated with or endorsed by Rockstar Games, Take-Two Interactive, Unitree, Boston Dynamics or Compton Dynamics. $TYLER and the ERS are fictional and exist only in the game. $CTA (contract address CRVohvMwN97RFANQyhZeenCB2sbw5vnV5tjGkqxYpump) is listed as the upcoming in-game currency of CTA; nothing on this site is financial advice or an offer to invest. Grand Theft Auto is a trademark of its owner. South Boston map data © OpenStreetMap contributors, ODbL.</div>
+    <div class="legal">© 2026 Cockstar Games. A fan-made parody project: not affiliated with or endorsed by Rockstar Games, Take-Two Interactive, Unitree, Boston Dynamics or Compton Dynamics. The ERS and the in-game $TYLER story are fiction. The real $TYLER token (Base, contract 0x85645b86243886b7c7c1DA6288571F8bEa6fC035) and its live market cap are shown for reference only; crypto is risky and nothing on this site is financial advice or an offer to invest. Grand Theft Auto is a trademark of its owner. South Boston map data © OpenStreetMap contributors, ODbL.</div>
   </div>
 </footer>
 <script>
@@ -364,6 +368,27 @@
       li.append(rk, n, k); list.appendChild(li);
     }
   } catch (e) { msg('The leaderboard lives at cockstargames.io.'); }
+})();
+</script>
+<script>
+// Live $TYLER market cap from DexScreener (the pair with the most liquidity), refreshed every minute
+(() => {
+  const CA = '0x85645b86243886b7c7c1DA6288571F8bEa6fC035', val = document.getElementById('ca-mc-val'), chg = document.getElementById('ca-mc-chg'), link = document.getElementById('ca-mc-link');
+  if (!val) return;
+  const fmt = (n) => n >= 1e9 ? '$' + (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? '$' + (n / 1e3).toFixed(1) + 'K' : '$' + Math.round(n);
+  async function load() {
+    try {
+      const r = await fetch('https://api.dexscreener.com/latest/dex/tokens/' + CA, { cache: 'no-store' }); if (!r.ok) throw 0;
+      const pairs = ((await r.json()).pairs || []).filter((p) => p.chainId === 'base');
+      if (!pairs.length) throw 0;
+      const p = pairs.sort((a, b) => ((b.liquidity || {}).usd || 0) - ((a.liquidity || {}).usd || 0))[0];
+      const mc = p.marketCap || p.fdv; if (!mc) throw 0;
+      val.textContent = fmt(mc);
+      const c = p.priceChange && p.priceChange.h24; chg.textContent = typeof c === 'number' ? (c >= 0 ? '▲ ' : '▼ ') + Math.abs(c).toFixed(1) + '% 24h' : ''; chg.className = typeof c === 'number' ? (c >= 0 ? 'up' : 'down') : '';
+      if (p.url) link.href = p.url;
+    } catch (e) { if (val.textContent === 'loading…') val.textContent = 'unavailable'; }
+  }
+  load(); setInterval(load, 60000);
 })();
 </script>
 </body>

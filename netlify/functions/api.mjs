@@ -172,12 +172,12 @@ async function postStats(db, req, u) {
   const rec = await db.get('users/' + u.key); rec.kills = (rec.kills || 0) + k; await db.set('users/' + u.key, rec);
   const board = (await db.get(LB_KEY)) || { top: [] };
   const top = board.top.filter((e) => e.key !== u.key); top.push({ key: u.key, u: rec.username, k: rec.kills });
-  top.sort((a, c) => c.k - a.k); board.top = top.filter((e) => !bannedName(e.u)).slice(0, LB_SIZE); board.t = now(); await db.set(LB_KEY, board);
+  top.sort((a, c) => c.k - a.k); board.top = top.slice(0, LB_SIZE); board.t = now(); await db.set(LB_KEY, board);
   lbCache.data = null;
   return json(200, { kills: rec.kills });
 }
 async function leaderboard(db) {
-  if (!lbCache.data || now() - lbCache.t > 10e3) { const b = (await db.get(LB_KEY)) || { top: [] }; lbCache = { t: now(), data: b.top.filter((e) => !bannedName(e.u)).slice(0, 25).map((e, i) => ({ rank: i + 1, u: e.u, k: e.k })) }; }
+  if (!lbCache.data || now() - lbCache.t > 10e3) { const b = (await db.get(LB_KEY)) || { top: [] }; lbCache = { t: now(), data: b.top.slice(0, 25).map((e, i) => ({ rank: i + 1, u: e.u, k: e.k })) }; }
   return json(200, { top: lbCache.data });
 }
 
