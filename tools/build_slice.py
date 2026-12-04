@@ -288,6 +288,60 @@ for b in blds:
     for m in memorials:
         if P_.buffer(20).contains(Point(m['x'], m['y'])): b['s'] = 'granite'; b['h'] = min(b['h'], 200) if m['k'] == 'fort' else b['h']
 
+# ---- turf: real city blocks (faces of the street network) grouped into ~1300x1200-unit turf areas, named by nearby streets
+TCW, TCH, TR = 1320, 1200, 40
+slen = {}
+for a, b, hw, cls, n in edges: slen[names[n]] = slen.get(names[n], 0) + math.hypot(nodes[b][0] - nodes[a][0], nodes[b][1] - nodes[a][1])
+cells = {}
+for bk in src['blocks']:
+    g = tx(poly(bk['p'])).intersection(PLAY).difference(water)
+    if g.is_empty or g.area < 6000: continue
+    rp = g.representative_point()
+    cells.setdefault((int(rp.x // TCW), int(rp.y // TCH)), []).append(g)
+turfs = []
+for (ci, cj), gs in sorted(cells.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+    area = sum(g.area for g in gs)
+    if area < 120000: continue                       # slivers and piers aren't worth a war
+    U = unary_union(gs); big = max(gs, key=lambda g: g.area); c = big.representative_point()
+    near = {0: {}, 1: {}}                            # nearest east-west street and nearest north-south street
+    for a, b, hw, cls, n in edges:
+        if not names[n] or slen.get(names[n], 0) < 900: continue
+        (ax, ay), (bx2, by2) = nodes[a], nodes[b]; L2 = (bx2 - ax) ** 2 + (by2 - ay) ** 2 or 1
+        ori = 0 if abs(bx2 - ax) >= abs(by2 - ay) else 1
+        t = max(0, min(1, ((c.x - ax) * (bx2 - ax) + (c.y - ay) * (by2 - ay)) / L2)); d = math.hypot(c.x - ax - (bx2 - ax) * t, c.y - ay - (by2 - ay) * t)
+        if names[n] not in near[ori] or d < near[ori][names[n]]: near[ori][names[n]] = d
+    nm2 = [min(near[o].items(), key=lambda kv: kv[1])[0] for o in (0, 1) if near[o]]
+    nm2 = list(dict.fromkeys(nm2))
+    short = lambda n: n.replace('East ', 'E ').replace('West ', 'W ').replace(' Street', ' St').replace(' Boulevard', ' Blvd').replace(' Avenue', ' Ave').replace('William J. Day', 'Day').replace(' Road', ' Rd')
+    turfs.append({'n': ' & '.join(short(n) for n in nm2), 'c': [round(c.x), round(c.y)], 'p': rings(U, 3), 'bb': [[round(v) for v in g.bounds] for g in gs], 'U': U})
+# lookup raster: which turf you're in, streets included (each cell goes to the closest turf within reach)
+from shapely import prepared
+cols, rows = math.ceil(W / TR), math.ceil(H / TR)
+preps = [prepared.prep(t['U'].buffer(70)) for t in turfs]
+raster = []
+for j in range(rows):
+    run, prev, start = [], -1, 0
+    for i in range(cols + 1):
+        v = -1
+        if i < cols:
+            pt = Point(i * TR + TR / 2, j * TR + TR / 2)
+            best = None
+            for k, pr in enumerate(preps):
+                if pr.contains(pt):
+                    d = turfs[k]['U'].distance(pt)
+                    if best is None or d < best[0]: best = (d, k)
+            v = best[1] if best else -1
+        if v != prev:
+            if prev >= 0: run.append([start, i - start, prev])
+            prev, start = v, i
+    raster.append(run)
+seen_n = {}
+for t in turfs:
+    k = seen_n.get(t['n'], 0); seen_n[t['n']] = k + 1
+    if k: t['n'] += ' ' + ['', 'east', 'west', 'north', 'south'][min(k, 4)]
+for t in turfs: del t['U']
+print('turfs', len(turfs), [t['n'] for t in turfs])
+
 # spawn: on the sidewalk of East Broadway by L Street
 bx, by = txp(2441, 1580)
 best = min(range(len(nodes)), key=lambda i: math.hypot(nodes[i][0] - bx, nodes[i][1] - by))
@@ -299,7 +353,7 @@ out = {
     'nodes': nodes, 'edges': edges, 'lines': lines,
     'roads': rings(roads), 'walks': rings(walks), 'land': rings(land, 3), 'water': rings(water, 3),
     'parks': [{'k': k, 'p': r} for g, k in parks for r in rings(g)], 'beaches': rings(beaches), 'piers': rings(piers), 'parking': rings(parking),
-    'names': names, 'places': places, 'memorials': memorials, 'tavern': tavern,
+    'names': names, 'places': places, 'memorials': memorials, 'tavern': tavern, 'turfs': turfs, 'turfRaster': {'cell': TR, 'cols': cols, 'rows': rows, 'runs': raster},
     'waterRects': water_rects, 'buildings': blds, 'trees': trees, 'props': props, 'spots': spots, 'labels': labels, 'streets': streets, 'spawn': spawn,
 }
 json.dump(out, open(OUT, 'w'), separators=(',', ':'))

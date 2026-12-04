@@ -321,3 +321,5 @@ body.pad { cursor: none; }
 /* which street you're on (real South Boston) */
 #street { margin-top: 4px; display: inline-block; max-width: 240px; padding: 3px 9px 3px 22px; border-radius: 6px; background: rgba(10,12,16,.62) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2300e6e6' d='M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z'/%3E%3C/svg%3E") 6px 50% / 12px no-repeat; color: #fff; font: 700 12px Rubik, sans-serif; letter-spacing: .3px; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid #00e6e6; }
 body.touch #street { font-size: 10px; max-width: 170px; padding: 2px 7px 2px 18px; background-size: 10px; }
+#street[data-turf="cd"] { border-left-color: #c81922; }
+#street[data-turf="bd"] { border-left-color: #eef1f5; }

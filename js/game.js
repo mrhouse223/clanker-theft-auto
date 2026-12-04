@@ -368,6 +368,11 @@ function buildWorldReal(z, D) {
   const MEM_NAME = { dorchester: 'DORCHESTER HEIGHTS', farragut: 'ADMIRAL FARRAGUT', vietnam: 'VIETNAM MEMORIAL' };   // drawn by render3d with the models
   for (const m of D.memorials || []) if (MEM_NAME[m.k]) w.labels.push({ x: m.x, y: m.y, text: MEM_NAME[m.k], mem: true });
   w.edges.forEach((e, i) => { e.name = (D.names || [])[D.edges[i][4]] || ''; });
+  if (D.turfs && D.turfRaster) {
+    const R0 = D.turfRaster, v = new Int16Array(R0.cols * R0.rows).fill(-1);
+    R0.runs.forEach((row, j) => { for (const [i0, n, id] of row) v.fill(id, j * R0.cols + i0, j * R0.cols + i0 + n); });
+    w.turfs = D.turfs; w.turfGrid = { cell: R0.cell, cols: R0.cols, rows: R0.rows, v };
+  }
   // real shops: convenience stores are enterable packies; bars, diners, cafes etc. get signs
   w.places = D.places || [];
   for (const p of w.places) if (p.k === 'packie') w.stores.push({ kind: 'packie', name: p.n, x: p.x, y: p.y, rect: { x: p.x - 38, y: p.y - 38, w: 76, h: 76 } });
@@ -811,7 +816,7 @@ function killRobot(t, src) {
     if (t.kind === 'civ') { addHeat(1); addRespect(-3); }
     else if (t.team === 'police') addHeat(0.6);
     else if (t.cd) { addRespect(-20); toast('You scrapped one of your own crew!'); }
-    else if (t.team === G.zone.id && !G.liberated && t.kind === 'gang') { G.kills++; addRespect(t.heavy ? 5 : 2); if (!G.bossSpawned && !G.world.city && G.kills >= G.zone.kills) spawnBoss(); }
+    else if (t.team === G.zone.id && !G.liberated && t.kind === 'gang') { G.kills++; addRespect(t.heavy ? 5 : 2); if (!G.bossSpawned && !turfOn() && G.kills >= G.zone.kills) spawnBoss(); }
     else if (t.kind === 'gang') addRespect(1);
     if (t.kind !== 'civ') gfReact('kill', 0.16);
   }
@@ -923,7 +928,7 @@ function liberate() {
   let sub = '+$500 scrap';
   if (z.reward && !G.owned[z.reward]) { G.owned[z.reward] = true; G.ammo[z.reward] = (G.ammo[z.reward] || 0) + WEAP[z.reward].pick * 3; sub += ' · ' + WEAP[z.reward].name + ' unlocked'; }
   else if (z.reward) { G.ammo[z.reward] += WEAP[z.reward].pick * 3; }
-  G.armor = 100; G.heat = 0; G.war = null; G.attack = null; if (G.world.city) { G.turf = G.turf.map((t) => (t ? 'cd' : null)); saveTurf(); } addRespect(150);
+  G.armor = 100; G.heat = 0; G.war = null; G.attack = null; if (turfOn()) { G.turf = G.turf.map((t) => (t ? 'cd' : null)); saveTurf(); } addRespect(150);
   for (const r of G.robots) if (!r.dead && r.team === z.id && r.kind === 'gang' && !r.bounty) { r.kind = 'civ'; r.team = 'civ'; r.state = 'flee'; r.fleeT = 10; r.fx = G.player.x; r.fy = G.player.y; r.weapon = 'fists'; say(r, 'We give up!'); }
   banner('TURF LIBERATED', sub); SFX.fanfare(); writeSave();
 }
@@ -1539,7 +1544,7 @@ function spawner(dt) {
   if (civs < civWant) { const p = findSpawn(450, 1100, w.city || !!w.real, 14); if (p) spawnCiv(p.x, p.y); }
   const trafficWant = z.gen === 'mountain' ? 5 : 10;
   if (traffic < trafficWant) spawnTraffic(false);
-  if (!G.attract && w.city) {
+  if (!G.attract && turfOn()) {
     const tc = turfCounts(), cdWant = tc.owned ? Math.min(6, 2 + Math.floor(tc.owned / 3)) : 0;
     if (cdN < cdWant) {
       const dep = blockAt(w.depot.x, w.depot.y), owned = []; G.turf.forEach((t, b) => { if (t === 'cd') { const bc = blockCenter(b); const d = dist(bc.x, bc.y, c.x, c.y); if (d > 350 && d < 1300) owned.push(b); } });
@@ -2162,7 +2167,9 @@ function updateStreet() {
   const P = G.player, on = !!(G.world && G.world.real && P && !G.attract);
   el.classList.toggle('hidden', !on); if (!on) return;
   if (G.time - streetCache.t < 0.3) return; streetCache.t = G.time;
-  const t = G.inside ? 'Inside L Street Tavern' : streetAt(P.x, P.y); if (t !== streetCache.text) { streetCache.text = t; el.textContent = t; }
+  const b = !G.inside && turfOn() ? blockAt(P.x, P.y) : -1, own = b >= 0 ? (G.turf[b] === 'cd' ? 'cd' : G.turf[b] ? 'bd' : '') : '';
+  const t = (G.inside ? 'Inside L Street Tavern' : streetAt(P.x, P.y)) + (own === 'cd' ? ' · your turf' : own === 'bd' ? ' · Boston Dynamics turf' : '');
+  if (t !== streetCache.text) { streetCache.text = t; el.textContent = t; el.dataset.turf = own; }
 }
 function buildMinimapReal(w) {
   const D = w.real, k = 0.12, th = G.zone.theme;
@@ -2200,7 +2207,8 @@ function renderMinimap() {
     if (x1 > x0 && y1 > y0) mctx.drawImage(G.miniBase, x0 * kb, y0 * kb, (x1 - x0) * kb, (y1 - y0) * kb, x0 * s0, y0 * s0, (x1 - x0) * s0, (y1 - y0) * s0);
   }
   const s = cw / W;
-  if (G.turf.length) { const bs = BLK * s; for (let b = 0; b < 64; b++) { const o = G.turf[b]; if (!o) continue; mctx.fillStyle = o === 'cd' ? 'rgba(200,25,34,.32)' : G.zone.gang.color; mctx.globalAlpha = o === 'cd' ? 1 : 0.2; mctx.fillRect((b % 8) * bs, Math.floor(b / 8) * bs, bs, bs); } mctx.globalAlpha = 1; }
+  if (G.turf.length && G.world.turfs) { G.world.turfs.forEach((t, b) => { const o = G.turf[b]; if (!o) return; mctx.fillStyle = o === 'cd' ? 'rgba(200,25,34,.38)' : 'rgba(238,241,245,.16)'; if (G.war && G.war.block === b) mctx.fillStyle = 'rgba(255,77,77,' + (0.35 + Math.sin(G.time * 6) * 0.2).toFixed(2) + ')'; mctx.beginPath(); for (const rs of t.p) for (const r of rs) { mctx.moveTo(r[0] * s, r[1] * s); for (let i = 2; i < r.length; i += 2) mctx.lineTo(r[i] * s, r[i + 1] * s); mctx.closePath(); } mctx.fill('evenodd'); }); }
+  else if (G.turf.length) { const bs = BLK * s; for (let b = 0; b < 64; b++) { const o = G.turf[b]; if (!o) continue; mctx.fillStyle = o === 'cd' ? 'rgba(200,25,34,.32)' : G.zone.gang.color; mctx.globalAlpha = o === 'cd' ? 1 : 0.2; mctx.fillRect((b % 8) * bs, Math.floor(b / 8) * bs, bs, bs); } mctx.globalAlpha = 1; }
   for (const m of G.markers) { mctx.strokeStyle = m.color; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(m.x * s, m.y * s, m.big ? m.r * s : 4, 0, TAU); mctx.stroke(); if (m.key === 'giver') { mctx.font = 'bold 12px sans-serif'; mctx.fillStyle = '#ffd25a'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText('!', m.x * s, m.y * s); } }
   const dot = (x, y, r, c) => { mctx.fillStyle = c; mctx.beginPath(); mctx.arc(x * s, y * s, r, 0, TAU); mctx.fill(); };
   for (const r of G.robots) { if (r.dead || r.kind === 'civ' || r.kind === 'player' || r.riding) continue; dot(r.x, r.y, r.kind === 'boss' ? 4 : r.follow ? 2.6 : 1.8, r.kind === 'boss' ? '#ffd700' : r.gf ? '#ff5fb8' : r.cd ? (r.follow ? '#ffffff' : '#ff8080') : r.paint || '#f44'); }
@@ -2346,8 +2354,8 @@ function setupZone(idx, attract) {
       }
     }
   }
-  G.respect = save.respect || 0; initTurf(); if (!attract && G.world.city && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; G.storyQ = []; G.dialog = null; G.afterStory = []; hide('story'); document.body.classList.remove('story-open'); G.derek = null; G.derekBar = null; G.inside = null; if (!attract) { spawnGF(); if (G.zone.id === 'southie') { spawnDerek(); spawnTavernNPCs(); southieOpening(); } }
-  if (!attract && G.world.city) { const dep = blockAt(d.x, d.y), owned = []; G.turf.forEach((t, b) => { if (t === 'cd' && b !== dep) owned.push(b); }); for (let i = 0; i < Math.min(4, owned.length); i++) { const p = freePointInBlock(pick(owned)); if (p) spawnCD(p.x, p.y); } }
+  G.respect = save.respect || 0; initTurf(); if (!attract && turfOn() && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; G.storyQ = []; G.dialog = null; G.afterStory = []; hide('story'); document.body.classList.remove('story-open'); G.derek = null; G.derekBar = null; G.inside = null; if (!attract) { spawnGF(); if (G.zone.id === 'southie') { spawnDerek(); spawnTavernNPCs(); southieOpening(); } }
+  if (!attract && turfOn()) { const dep = blockAt(d.x, d.y), owned = []; G.turf.forEach((t, b) => { if (t === 'cd' && b !== dep) owned.push(b); }); for (let i = 0; i < Math.min(4, owned.length); i++) { const p = freePointInBlock(pick(owned)); if (p) spawnCD(p.x, p.y); } }
   if (!attract) placeBolts();
   for (const st of G.world.stores) if (st.stages) st.dancers = st.stages.map(([x, y], i) => { const d = new Robot(x, y, 'civ', { kind: 'civ', paint: ['#ff4fd8', '#b35cff', '#e8b923'][i % 3] }); d.ph = i * 2.1; return d; });
   buildMinimap();
@@ -2369,7 +2377,7 @@ function startZone(idx) {
     if (story) return;
     if (G.liberated) setTimeout(() => toast('This turf is already liberated. Rival crews still roll through.'), 1200);
     else if (G.bossSpawned) setTimeout(() => toast(`${z.boss.name} is holed up at the ${z.gang.name} HQ. Take them down.`), 1200);
-    else setTimeout(() => toast(G.world.city ? `Take over half of ${z.short}'s blocks to draw out ${z.boss.name}. Scrap 3 ${z.gang.name} on a block to start a war.` : `Scrap ${z.kills} ${z.gang.name} to draw out ${z.boss.name}.`), 1200);
+    else setTimeout(() => toast(turfOn() ? `Take over half of ${z.short}'s blocks to draw out ${z.boss.name}. Scrap 3 ${z.gang.name} on a block to start a war.` : `Scrap ${z.kills} ${z.gang.name} to draw out ${z.boss.name}.`), 1200);
   });
   writeSave();
 }
@@ -2903,22 +2911,36 @@ const isCD = (r) => !!r && (r.team === 'player' || r.team === 'cd');
 const isCDTeam = (t) => t === 'player' || t === 'cd';
 const isBD = (r) => !!r && (r.kind === 'gang' || r.kind === 'boss') && !isCD(r) && r.team !== 'police';   // Boston Dynamics, every chapter
 function allied(a, b) { return a.team === b.team || (isCD(a) && isCD(b)) || (!G.attract && isBD(a) && isBD(b)); }
-function blockAt(x, y) { if (!G.world || !G.world.city) return -1; const i = Math.floor(x / BLK), j = Math.floor(y / BLK); if (i < 0 || j < 0 || i >= 8 || j >= 8) return -1; return j * 8 + i; }
-function blockCenter(b) { return { x: (b % 8) * BLK + BLK / 2, y: Math.floor(b / 8) * BLK + BLK / 2 }; }
+// Turf: the grid turfs use an 8x8 block grid; real South Boston uses real city blocks grouped into named turf areas
+// (data/southie-slice.json: turfs + a lookup raster that also covers the streets around each area).
+const turfOn = () => !!(G.world && (G.world.city || (G.world.real && G.world.turfs)));
+const turfName = (b) => G.world.turfs && G.world.turfs[b] ? G.world.turfs[b].n : 'the block';
+function blockAt(x, y) {
+  const w = G.world; if (!w) return -1;
+  if (w.turfs) { const g = w.turfGrid, i = Math.floor(x / g.cell), j = Math.floor(y / g.cell); if (i < 0 || j < 0 || i >= g.cols || j >= g.rows) return -1; return g.v[j * g.cols + i]; }
+  if (!w.city) return -1; const i = Math.floor(x / BLK), j = Math.floor(y / BLK); if (i < 0 || j < 0 || i >= 8 || j >= 8) return -1; return j * 8 + i; }
+function blockCenter(b) { if (G.world.turfs) { const t = G.world.turfs[b]; return { x: t.c[0], y: t.c[1] }; } return { x: (b % 8) * BLK + BLK / 2, y: Math.floor(b / 8) * BLK + BLK / 2 }; }
 function turfCounts() { let land = 0, owned = 0; for (const t of G.turf) { if (t) { land++; if (t === 'cd') owned++; } } return { land, owned }; }
 function turfNeeded() { const tc = turfCounts(); return Math.ceil(tc.land * 0.5); }
 function initTurf() {
-  G.turf = []; if (!G.world.city) return;
-  const saved = save.turf[G.zone.id] || [];
+  G.turf = []; if (!turfOn()) return;
+  const saved = save.turf[turfKey()] || [];
+  if (G.world.turfs) { G.world.turfs.forEach((t, b) => G.turf.push(G.liberated || saved[b] ? 'cd' : G.zone.id)); const d0 = blockAt(G.world.depot.x, G.world.depot.y); if (d0 >= 0) G.turf[d0] = 'cd'; return; }
   for (let b = 0; b < 64; b++) { const c = blockCenter(b); const land = !G.world.inWater(c.x, c.y); G.turf.push(land ? (G.liberated || saved[b] ? 'cd' : G.zone.id) : null); }
   const d = blockAt(G.world.depot.x, G.world.depot.y); if (d >= 0 && G.turf[d]) G.turf[d] = 'cd';
 }
+const turfKey = () => G.zone.id + (G.world.turfs ? ':real' : '');
 function freePointInBlock(b, tries = 40, r = 16) {
+  if (G.world.turfs) {
+    const t = G.world.turfs[b]; if (!t) return null;
+    for (let k = 0; k < tries; k++) { const bb = pick(t.bb), x = bb[0] + Math.random() * (bb[2] - bb[0]), y = bb[1] + Math.random() * (bb[3] - bb[1]); if (blockAt(x, y) === b && freeAt(x, y, r) && !G.world.inWater(x, y)) return { x, y }; }
+    return null;
+  }
   const bx = (b % 8) * BLK, by = Math.floor(b / 8) * BLK;
   for (let k = 0; k < tries; k++) { const x = bx + 20 + Math.random() * (BLK - 40), y = by + 20 + Math.random() * (BLK - 40); if (freeAt(x, y, r) && !G.world.inWater(x, y)) return { x, y }; }
   return null;
 }
-function saveTurf() { if (G.world.city) save.turf[G.zone.id] = G.turf.map((t) => (t === 'cd' ? 1 : 0)); }
+function saveTurf() { if (turfOn()) save.turf[turfKey()] = G.turf.map((t) => (t === 'cd' ? 1 : 0)); }
 function spawnCD(x, y) {
   const diff = G.zone.difficulty;
   const r = new Robot(x, y, 'cd', { kind: 'gang', hp: 70 + diff * 6, weapon: pick(diff < 2 ? ['pistol', 'pistol', 'fists', 'smg'] : ['pistol', 'smg', 'shotgun', 'rifle']), speed: rand(140, 165), paint: CD.color });
@@ -2926,15 +2948,15 @@ function spawnCD(x, y) {
 }
 // --- gang wars
 function onGangKill(t) {
-  if (!G.world.city || G.liberated || G.war || t.attack !== undefined) return;
+  if (!turfOn() || G.liberated || G.war || t.attack !== undefined) return;
   const b = blockAt(t.x, t.y); if (b < 0 || G.turf[b] !== G.zone.id) return;
   if (!G.provoke || G.provoke.block !== b || G.time - G.provoke.t > 45) G.provoke = { block: b, count: 0, t: G.time };
   G.provoke.count++; G.provoke.t = G.time;
-  if (G.provoke.count >= 3) startWar(b); else toast(`${3 - G.provoke.count} more on this block to start a gang war`);
+  if (G.provoke.count >= 3) startWar(b); else toast(`${3 - G.provoke.count} more ${G.world.turfs ? 'on ' + turfName(b) : 'on this block'} to start a gang war`);
 }
 function startWar(b) {
   G.war = { block: b, wave: 0, members: [], outT: 0, betweenT: 1.5 }; G.provoke = null;
-  banner('GANG WAR', 'Hold the block · 3 waves incoming'); announce('HOLD THE BLOCK', '#ff4d4d'); SFX.siren(0.5); SFX.setMood(G.zi, 2);
+  banner('GANG WAR', (G.world.turfs ? 'Hold ' + turfName(b) : 'Hold the block') + ' · 3 waves incoming'); announce('HOLD THE BLOCK', '#ff4d4d'); SFX.siren(0.5); SFX.setMood(G.zi, 2);
 }
 function spawnWave() {
   const w = G.war; w.wave++; const n = 3 + w.wave + Math.floor(G.zone.difficulty / 2); w.members = [];
@@ -2964,7 +2986,7 @@ function endWar(won, why) {
   if (won) {
     G.turf[w.block] = 'cd'; saveTurf(); const c = blockCenter(w.block);
     const cash = 200 + G.zone.difficulty * 60; G.cash += cash; addRespect(30);
-    banner('TURF TAKEN', `${G.zone.gang.name} lost the block · +${fmtCash(cash)}`); SFX.fanfare();
+    banner('TURF TAKEN', `${G.zone.gang.name} lost ${G.world.turfs ? turfName(w.block) : 'the block'} · +${fmtCash(cash)}`); SFX.fanfare();
     for (let i = 0; i < 3; i++) { const p = freePointInBlock(w.block); if (p) spawnCD(p.x, p.y); }
     const tc = turfCounts(); if (!G.bossSpawned && tc.owned >= turfNeeded()) spawnBoss();
     writeSave();
@@ -2972,7 +2994,7 @@ function endWar(won, why) {
 }
 // --- turf defense & income
 function updateAttacks(dt) {
-  if (!G.world.city || G.liberated || G.attract) return;
+  if (!turfOn() || G.liberated || G.attract) return;
   const A = G.attack;
   if (A) {
     A.t -= dt; A.members = A.members.filter((m) => !m.dead);
@@ -2989,10 +3011,10 @@ function updateAttacks(dt) {
   for (let i = 0; i < 5; i++) { const p = freePointInBlock(b); if (p) { const r = spawnGangMember(G.zone.id, p.x, p.y); r.attack = b; r.alert = 8; r.homeX = p.x; r.homeY = p.y; members.push(r); } }
   void c;
   if (!members.length) return;
-  G.attack = { block: b, t: 90, members }; banner('TURF UNDER ATTACK', `${G.zone.gang.name} are hitting your block · 90 seconds`); SFX.siren(0.6);
+  G.attack = { block: b, t: 90, members }; banner('TURF UNDER ATTACK', `${G.zone.gang.name} are hitting ${G.world.turfs ? turfName(b) : 'your block'} · 90 seconds`); SFX.siren(0.6);
 }
 function updateIncome(dt) {
-  if (!G.world.city || G.attract) return; G.incomeT -= dt; if (G.incomeT > 0) return; G.incomeT = 60;
+  if (!turfOn() || G.attract) return; G.incomeT -= dt; if (G.incomeT > 0) return; G.incomeT = 60;
   const { owned } = turfCounts(); if (!owned) return; const amt = owned * (4 + G.zone.difficulty); G.cash += amt; toast(`💰 Turf income +${fmtCash(amt)} from ${owned} blocks`); SFX.cash();
 }
 // --- homies
@@ -3749,7 +3771,7 @@ function territoryObjective() {
   if (G.liberated && isSouthie()) return 'Southie is yours. Back Bay is coming soon.';
   if (G.liberated) return G.zi < ZONES.length - 1 ? (save.unlocked > G.zi + 1 ? `Turf liberated! Open the MAP to roll into ${ZONES[G.zi + 1].name}` : 'Turf liberated!') : 'All of New England is yours. Free roam, clanker.';
   if (G.bossSpawned) return `Take down ${z.boss.name} at the ${z.gang.name} HQ`;
-  if (G.world.city) { const tc = turfCounts(); return `Take over ${z.short}: ${tc.owned}/${turfNeeded()} blocks · scrap 3 ${z.gang.name} on a block to start a war`; }
+  if (turfOn()) { const tc = turfCounts(); return `Take over ${z.short}: ${tc.owned}/${turfNeeded()} blocks · scrap 3 ${z.gang.name} on a block to start a war`; }
   return `Scrap ${z.kills - G.kills} more ${z.gang.name}`;
 }
 
