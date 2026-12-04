@@ -323,3 +323,19 @@ body.pad { cursor: none; }
 body.touch #street { font-size: 10px; max-width: 170px; padding: 2px 7px 2px 18px; background-size: 10px; }
 #street[data-turf="cd"] { border-left-color: #c81922; }
 #street[data-turf="bd"] { border-left-color: #eef1f5; }
+
+/* city map */
+#screen-citymap { padding: 0; background: #12283a; display: block; }
+#screen-citymap.hidden { display: none; }
+#citymap { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#citymap.drag { cursor: grabbing; }
+.cm-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 14px; background: linear-gradient(rgba(5,8,12,.85), rgba(5,8,12,0)); pointer-events: none; }
+.cm-title b { display: block; font: 400 26px var(--tag, 'Pirata One'), serif; color: var(--gold, #e8b923); letter-spacing: .5px; } .cm-title span { font: 600 12px Rubik, sans-serif; color: rgba(255,255,255,.7); }
+.cm-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; pointer-events: auto; } .cm-btns .btn { min-width: 0; padding: 7px 12px; }
+#cm-info { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: rgba(10,12,16,.92); border: 1px solid rgba(255,255,255,.15); color: #fff; font: 600 13px Rubik, sans-serif; max-width: calc(100% - 24px); }
+#cm-info b { font-size: 15px; } #cm-info span { color: rgba(255,255,255,.65); } #cm-info.hidden { display: none; }
+.cm-legend { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; font: 600 11px Rubik, sans-serif; color: rgba(255,255,255,.8); text-shadow: 0 1px 2px #000; pointer-events: none; }
+.cm-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; opacity: .8; }
+.cm-cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid rgba(255,255,255,.8); border-radius: 50%; pointer-events: none; display: none; }
+body.pad .cm-cross { display: block; }
+body.small .cm-title b { font-size: 20px; } body.small .cm-legend { display: none; } body.small .cm-title span { display: none; }

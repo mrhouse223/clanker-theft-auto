@@ -90,6 +90,7 @@
     <div class="menu">
       <button id="btn-play" class="btn primary">Play</button>
       <button id="btn-help" class="btn">How to play</button>
+      <button id="btn-tmap" class="btn">South Boston map</button>
     </div>
     <div id="acct-who" class="acct-who hidden"><span></span> · <a href="profile.html">Profile</a> · <a href="blog.html">Blog</a> · <button id="btn-signout" type="button">Sign out</button></div>
   </div>
@@ -129,7 +130,7 @@
     <h2>Paused</h2>
     <div class="menu col">
       <button id="btn-resume" class="btn primary">Resume</button>
-      <button id="btn-pmap" class="btn">Zone map</button>
+      <button id="btn-pmap" class="btn">Map</button>
       <button id="btn-phelp" class="btn">Controls</button>
       <button id="btn-sound" class="btn">Sound: On</button>
       <button id="btn-music" class="btn">Radio: Ruthless Radio</button>
@@ -152,35 +153,35 @@
         <ul>
           <li><b>Click</b> the game to grab the mouse · <b>Mouse</b> look &amp; aim anywhere, up and down too (sensitivity in Pause)</li>
           <li><b>WASD</b> move / drive · <b>Click</b> shoot / punch</li>
-          <li><b>Shift</b> dash (dodges bullets) · <b>G</b> grenade</li>
+          <li><b>Shift</b> dash (dodges bullets) · <b>hold Shift</b> sprint · <b>G</b> grenade</li>
           <li><b>E</b> jack a car / get out · <b>Click</b> in a car = drive-by</li>
           <li><b>H</b> hydraulics hop · <b>Space</b> handbrake</li>
           <li><b>Hold Tab</b> weapon wheel · <b>1–6</b>, <b>Q</b>, scroll — quick switch</li>
           <li><b>R</b> in a car — change radio station (Ruthless Radio plays Eazy-E via YouTube; My Music plays your own files)</li>
           <li><b>V</b> vices · <b>7</b> beer · <b>8</b> liquor · <b>9</b> cig · <b>0</b> weed</li>
           <li><b>R</b> recruit / dismiss a Compton Dynamics homie</li>
-          <li><b>B</b> talk to Luclanka / enter a store · <b>M</b> map · <b>Esc</b> pause</li>
+          <li><b>B</b> talk to Luclanka / enter a store or the Tavern · <b>M</b> map of South Boston (drag, scroll to zoom, click to set a waypoint) · <b>Esc</b> pause</li>
         </ul>
       </div>
       <div>
         <h3>Touch</h3>
         <ul>
-          <li><b>Left thumb</b> — move / steer</li>
+          <li><b>Left thumb</b> — move / steer (push all the way to sprint; Tommy turns to walk where you push)</li>
           <li><b>Right thumb drag</b> (the LOOK circle) — look around · <b>📻</b> starts Ruthless Radio</li>
           <li><b>FIRE</b> — shoot (auto-aims at whoever's in front) · <b>☰</b> opens DASH, NADE, SWAP, CREW, VICE · <b>CAR</b> appears next to a car</li>
           <li><b>DASH</b> dodge (HOP in a car) · <b>NADE</b> grenade</li>
           <li><b>CAR</b> jack / exit · tap <b>SWAP</b> to cycle, hold for the wheel · <b>VICE</b> vices</li>
           <li><b>CREW</b> recruit a homie (becomes <b>RADIO</b> in a car)</li>
-          <li>Tap the <b>minimap</b> for the zone map</li>
+          <li>Tap the <b>minimap</b> for the South Boston map: drag, pinch to zoom, tap to set a waypoint</li>
         </ul>
       </div>
       <div>
         <h3>Controller</h3>
         <ul>
           <li>Works with Switch Pro / Joy-Con, Xbox and PlayStation controllers paired to your computer or phone. Press any button to switch to it.</li>
-          <li><b>Left stick</b> move · <b>Right stick</b> look &amp; aim · <b>ZR / RT</b> shoot</li>
+          <li><b>Left stick</b> move (Tommy walks where you push; all the way to sprint) · <b>Right stick</b> look · <b>ZL / LT</b> aim with soft lock-on · <b>ZR / RT</b> shoot</li>
           <li><b>A</b> (bottom button) get in / out of a car, talk, enter a store · <b>B</b> dash · <b>Y</b> grenade · <b>X</b> recruit a homie</li>
-          <li><b>L / R</b> or <b>d-pad ← →</b> switch weapon · <b>d-pad ↑</b> vices · <b>d-pad ↓</b> or <b>−</b> map · <b>+</b> pause</li>
+          <li><b>L / R</b> or <b>d-pad ← →</b> switch weapon · <b>d-pad ↑</b> vices · <b>d-pad ↓</b> or <b>−</b> map (stick pans, ZL/ZR zoom, A sets a waypoint) · <b>+</b> pause</li>
           <li>In a car: <b>ZR</b> gas · <b>ZL</b> brake / reverse · <b>R</b> drive-by · <b>B</b> handbrake · <b>X</b> radio · <b>stick click</b> hop</li>
           <li>Menus: <b>d-pad</b> or <b>left stick</b> to move, <b>A</b> select, <b>B</b> back</li>
         </ul>
@@ -199,6 +200,22 @@
     </ul>
     <div class="menu"><button id="btn-help-close" class="btn primary">Got it</button></div>
   </div>
+</div>
+
+<!-- City map: the real South Boston, zoom / pan / waypoint -->
+<div id="screen-citymap" class="screen hidden">
+  <canvas id="citymap"></canvas>
+  <div class="cm-top">
+    <div class="cm-title"><b>South Boston</b><span id="cm-sub">Drag to move · scroll or pinch to zoom · tap to set a waypoint</span></div>
+    <div class="cm-btns">
+      <button id="cm-zin" class="btn small" aria-label="Zoom in">+</button><button id="cm-zout" class="btn small" aria-label="Zoom out">−</button>
+      <button id="cm-me" class="btn small">Me</button><button id="cm-clear" class="btn small hidden">Clear waypoint</button>
+      <button id="btn-chapters" class="btn small">Chapters</button><button id="cm-play" class="btn small primary hidden">Play South Boston</button><button id="cm-close" class="btn small primary">Back</button>
+    </div>
+  </div>
+  <div id="cm-info" class="hidden"><b id="cm-info-t"></b><span id="cm-info-s"></span><button id="cm-info-go" class="btn small primary">Set waypoint</button></div>
+  <div class="cm-legend"><span><i style="background:#c81922"></i>Your turf</span><span><i style="background:#eef1f5"></i>Boston Dynamics</span><span>$ Packie</span><span>🍺 Tavern</span><span>⚑ BD HQ</span><span>★ Memorial</span><span>📍 Waypoint</span></div>
+  <div class="cm-cross" id="cm-cross"></div>
 </div>
 
 <!-- Death -->

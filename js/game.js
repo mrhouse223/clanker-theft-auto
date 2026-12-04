@@ -1123,7 +1123,7 @@ function handleKeys() {
   if (pr.KeyE || pr.KeyF || pr.Enter) toggleCar();
   if (pr.KeyQ) cycleWeapon(-1);
   if (pr.Tab) openWheel();
-  if (pr.KeyM) openMap();
+  if (pr.KeyM) openAnyMap();
   if (pr.KeyH) { SFX.horn(1); hop(); }
   if (pr.ShiftLeft || pr.ShiftRight) input.dashQ = true;
   if (pr.KeyG) throwGrenade();
@@ -1155,13 +1155,19 @@ function updatePlayer(dt) {
     }
     input.dashQ = false;
     if (G.dashT > 0) addP({ t: 'ghost', x: P.x, y: P.y, vx: 0, vy: 0, life: 0.25, max: 0.25 });
-    else { const spd = 185 * G.spdMul, kk = 1 - Math.exp(-14 * dt); P.vx += (mx * spd - P.vx) * kk; P.vy += (my * spd - P.vy) * kk; }
+    else { const sprint = ((k.ShiftLeft || k.ShiftRight) && !input.touchMode) || (input.move.id !== null && mag > 0.92) || (PAD.on && Math.hypot(PAD.lx, PAD.ly) > 0.92); G.sprinting = sprint && mag > 0.2;   // hold Shift, or push the stick all the way
+      const spd = 185 * G.spdMul * (G.sprinting ? 1.4 : 1), kk = 1 - Math.exp(-14 * dt); P.vx += (mx * spd - P.vx) * kk; P.vy += (my * spd - P.vy) * kk; }
   }
   let firing = false;
   if (R3) {
     const wantFire = input.touchMode ? !!input.fireHeld : (input.mouse.down || (!!k.Space && !G.inCar) || !!input.padFire);
-    if (input.touchMode && !wantFire && mag > 0.15 && !G.inCar) P.angle += angDiff(P.angle, Math.atan2(my, mx)) * Math.min(1, dt * 12);
-    else if (!G.debugNoAim) {
+    const aimHeld = PAD.on && PAD.lt > 0.3 && !G.inCar;                                   // ZL / LT = aim
+    const faceMove = (input.touchMode || PAD.on) && !wantFire && !aimHeld && mag > 0.15 && !G.inCar;
+    if (faceMove) {   // stick players: Tommy turns to walk where you push, the camera drifts in behind him
+      const ma = Math.atan2(my, mx); P.angle += angDiff(P.angle, ma) * Math.min(1, dt * 12); G.aim = null;
+      if (mag > 0.35 && G.time - G.cam.lookT > 1.0) { const d = angDiff(G.cam.yaw, ma); if (Math.abs(d) < 1.0) G.cam.yaw += d * (1 - Math.exp(-1.3 * dt)); }   // only when running mostly forward, so strafing doesn't spin you
+    }
+    else if (!G.debugNoAim && !faceMove) {
       const A = !input.touchMode && !G.inCar ? aimSolve() : null;
       if (A && dist(A.x, A.y, P.x, P.y) > 30) {
         G.aim = A; P.angle = Math.atan2(A.y - P.y, A.x - P.x); G.assistTarget = A.hit;
@@ -2148,8 +2154,8 @@ function drawOverlay() {
   if (P && P.hp < 30 && !P.dead) { ctx.fillStyle = `rgba(160,0,0,${0.12 + Math.sin(G.time * 5) * 0.06})`; ctx.fillRect(0, 0, SW, SH); }
   // touch sticks
   if (input.touchMode) {
-    for (const [st, label, defX] of (R3 ? [[input.move, 'MOVE', 110], [input.aim, 'LOOK', SW - 285]] : null) || [[input.move, 'MOVE', 110], [input.aim, G.inCar ? (WEAP[G.weapon].melee ? '' : 'DRIVE-BY') : 'AIM / FIRE', SW - 110]]) {
-      const active = st.id !== null; const ox = active ? st.ox : defX, oy = active ? st.oy : SH - (R3 && st === input.aim ? 90 : 110);
+    for (const [st, label, defX] of (R3 ? [[input.move, 'MOVE', 110], [input.aim, 'LOOK', SW - 205]] : null) || [[input.move, 'MOVE', 110], [input.aim, G.inCar ? (WEAP[G.weapon].melee ? '' : 'DRIVE-BY') : 'AIM / FIRE', SW - 110]]) {
+      const active = st.id !== null; const ox = active ? st.ox : defX, oy = active ? st.oy : SH - (R3 && st === input.aim ? 172 : 110);
       if (R3 && st === input.aim && active) { const kx = clamp((st.x - st.ox) / STICK_R, -1, 1), ky = clamp((st.y - st.oy) / STICK_R, -1, 1); st.dx = kx; st.dy = ky; }
       if (!label && !active) continue;
       ctx.globalAlpha = active ? 0.55 : 0.22; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ox, oy, STICK_R, 0, TAU); ctx.stroke();
@@ -2158,6 +2164,33 @@ function drawOverlay() {
       ctx.globalAlpha = 1;
     }
   }
+}
+// GPS: waypoint (set on the city map) or the current objective, routed along the street graph
+function navTarget() {
+  if (G.waypoint) return { x: G.waypoint.x, y: G.waypoint.y, color: '#b44dff', wp: true };
+  return objectiveTarget();
+}
+function nearestNode(x, y) { const w = G.world; let bi = -1, bd = Infinity; for (let i = 0; i < w.nodes.length; i++) { const n = w.nodes[i]; if (!n.links.length) continue; const d = (n.x - x) ** 2 + (n.y - y) ** 2; if (d < bd) { bd = d; bi = i; } } return bi; }
+function findRoute(ax, ay, bx, by) {
+  const w = G.world, s0 = nearestNode(ax, ay), t0 = nearestNode(bx, by); if (s0 < 0 || t0 < 0) return null;
+  const N = w.nodes.length, g = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), open = new Set([s0]), T = w.nodes[t0];
+  g[s0] = 0; const f = (i) => g[i] + Math.hypot(w.nodes[i].x - T.x, w.nodes[i].y - T.y);
+  while (open.size) {
+    let cur = -1, cf = Infinity; for (const i of open) { const v = f(i); if (v < cf) { cf = v; cur = i; } }
+    if (cur === t0) break; open.delete(cur); const C = w.nodes[cur];
+    for (const nb of C.links) { const n = w.nodes[nb], ng = g[cur] + Math.hypot(n.x - C.x, n.y - C.y); if (ng < g[nb]) { g[nb] = ng; prev[nb] = cur; open.add(nb); } }
+  }
+  if (g[t0] === Infinity) return null;
+  const pts = []; for (let i = t0; i >= 0; i = prev[i]) pts.push({ x: w.nodes[i].x, y: w.nodes[i].y }); pts.reverse();
+  return [{ x: ax, y: ay }, ...pts, { x: bx, y: by }];
+}
+function updateRoute(dt) {
+  G.routeT = (G.routeT || 0) - dt; const P = G.player; if (!P || G.attract) { G.route = null; return; }
+  if (G.waypoint && !G.inside && dist(P.x, P.y, G.waypoint.x, G.waypoint.y) < 110) { G.waypoint = null; G.route = null; toast('📍 Waypoint reached'); SFX.pickup(); }
+  if (G.routeT > 0) return; G.routeT = 0.8;
+  const t = navTarget(), from = G.inside && G.insideDef ? G.insideDef.door : P;
+  if (!t || t.x > W || dist(from.x, from.y, t.x, t.y) < 260) { G.route = null; return; }
+  G.route = findRoute(from.x, from.y, t.x, t.y);
 }
 function objectiveTarget() {
   if (!G.player) return null;
@@ -2223,10 +2256,48 @@ function buildMinimap() {
   m.globalAlpha = 0.5; m.fillStyle = G.zone.gang.color; const h = w.hq.rect; m.fillRect(h.x, h.y, h.w, h.h); m.globalAlpha = 1;
   G.miniBase = c;
 }
+function renderMinimap3D(cw, ch) {
+  const w = G.world, P = G.player, mp = G.inside && G.insideDef ? G.insideDef.door : P;
+  const VIEW = w.real ? 1800 : 1500, k = cw / VIEW, ang = -G.cam.yaw - Math.PI / 2, ca = Math.cos(ang), sa = Math.sin(ang), R = cw / 2;
+  const S = (x, y) => { const dx = (x - mp.x) * k, dy = (y - mp.y) * k; return [R + dx * ca - dy * sa, ch / 2 + dx * sa + dy * ca]; };
+  mctx.save(); mctx.beginPath(); mctx.arc(R, ch / 2, R, 0, TAU); mctx.clip(); mctx.fillStyle = w.real ? G.zone.theme.water : '#111'; mctx.fillRect(0, 0, cw, ch);
+  // map image + turf + route, drawn in world units
+  mctx.save(); mctx.translate(R, ch / 2); mctx.rotate(ang); mctx.scale(k, k); mctx.translate(-mp.x, -mp.y);
+  { const kb = G.miniBase.width / W, Rr = VIEW, x0 = clamp(mp.x - Rr, 0, W), y0 = clamp(mp.y - Rr, 0, H), x1 = clamp(mp.x + Rr, 0, W), y1 = clamp(mp.y + Rr, 0, H);
+    if (x1 > x0 && y1 > y0) mctx.drawImage(G.miniBase, x0 * kb, y0 * kb, (x1 - x0) * kb, (y1 - y0) * kb, x0, y0, x1 - x0, y1 - y0); }
+  if (G.turf.length && w.turfs) w.turfs.forEach((t, b) => { const o = G.turf[b]; if (!o || Math.abs(t.c[0] - mp.x) > VIEW * 1.2 || Math.abs(t.c[1] - mp.y) > VIEW * 1.2) return; mctx.fillStyle = G.war && G.war.block === b ? 'rgba(255,77,77,' + (0.35 + Math.sin(G.time * 6) * 0.2).toFixed(2) + ')' : o === 'cd' ? 'rgba(200,25,34,.34)' : 'rgba(238,241,245,.13)'; mctx.beginPath(); for (const rs of t.p) for (const r of rs) { mctx.moveTo(r[0], r[1]); for (let i = 2; i < r.length; i += 2) mctx.lineTo(r[i], r[i + 1]); mctx.closePath(); } mctx.fill('evenodd'); });
+  else if (G.turf.length) { for (let b = 0; b < 64; b++) { const o = G.turf[b]; if (!o) continue; mctx.fillStyle = o === 'cd' ? 'rgba(200,25,34,.32)' : 'rgba(238,241,245,.14)'; mctx.fillRect((b % 8) * BLK, Math.floor(b / 8) * BLK, BLK, BLK); } }
+  if (G.route) { mctx.strokeStyle = G.waypoint ? '#b44dff' : '#ffd25a'; mctx.lineWidth = 6 / k; mctx.lineJoin = mctx.lineCap = 'round'; mctx.globalAlpha = 0.9; mctx.beginPath(); G.route.forEach((p, i) => (i ? mctx.lineTo(p.x, p.y) : mctx.moveTo(p.x, p.y))); mctx.stroke(); mctx.globalAlpha = 1; }
+  mctx.restore();
+  // icons in screen space (constant size)
+  const inR = (p, m = 6) => Math.hypot(p[0] - R, p[1] - ch / 2) < R - m;
+  const dot = (x, y, r, c) => { const p = S(x, y); if (!inR(p)) return; mctx.fillStyle = c; mctx.beginPath(); mctx.arc(p[0], p[1], r, 0, TAU); mctx.fill(); };
+  const icon = (x, y, txt, c, size = 11) => { const p = S(x, y); if (!inR(p, 8)) return; mctx.font = `bold ${size}px sans-serif`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.lineWidth = 3; mctx.strokeStyle = 'rgba(0,0,0,.75)'; mctx.strokeText(txt, p[0], p[1]); mctx.fillStyle = c; mctx.fillText(txt, p[0], p[1]); };
+  for (const st of w.stores) icon(st.x, st.y, st.kind === 'club' ? '♥' : st.kind === 'dispo' ? '✿' : '$', STORES[st.kind].neon, 11);
+  if (w.tavern) icon(w.tavern.door.x, w.tavern.door.y, '🍺', '#3ddc84', 11);
+  icon(w.depot.x, w.depot.y, '+', '#7CFC8A', 14);
+  if (w.hq) icon(w.hq.x, w.hq.y, G.liberated ? '✓' : '⚑', '#ffffff', 12);
+  for (const r of G.robots) { if (r.dead || r.kind === 'civ' || r.kind === 'player' || r.riding || (r.inside || null) !== (G.inside || null)) continue; dot(r.x, r.y, r.kind === 'boss' ? 4.5 : r.follow ? 3 : 2.3, r.kind === 'boss' ? '#ffd700' : r.gf ? '#ff5fb8' : r.cd ? (r.follow ? '#ffffff' : '#ff8080') : r.paint || '#f44'); }
+  for (const d of G.drones) dot(d.x, d.y, 2.6, Math.floor(G.time * 6) % 2 ? '#f33' : '#36f');
+  for (const c of G.cars) if (!c.dead && (c.driver === 'cop' || c.driver === 'gang')) dot(c.x, c.y, 3.4, c.driver === 'cop' ? (Math.floor(G.time * 6) % 2 ? '#f33' : '#36f') : c.color);
+  for (const b of G.bolts) if (!b.got) dot(b.x, b.y, 2.4, 'rgba(255,215,0,' + (0.5 + Math.sin(G.time * 5) * 0.4).toFixed(2) + ')');
+  if (G.bounty && !G.bounty.robot.dead) icon(G.bounty.robot.x, G.bounty.robot.y, '★', '#ffb000', 13);
+  for (const m of G.markers) { const p = S(m.x, m.y); if (m.big) { mctx.strokeStyle = m.color; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(p[0], p[1], m.r * k, 0, TAU); mctx.stroke(); } else if (inR(p)) { mctx.strokeStyle = m.color; mctx.lineWidth = 2.5; mctx.beginPath(); mctx.arc(p[0], p[1], 5, 0, TAU); mctx.stroke(); if (m.key === 'giver') icon(m.x, m.y, '!', '#ffd25a', 12); } }
+  // the objective / waypoint pinned to the rim when it's off the map
+  const t = navTarget(); if (t && t.x < W) { const p = S(t.x, t.y), dx = p[0] - R, dy = p[1] - ch / 2, d = Math.hypot(dx, dy);
+    if (d > R - 10) { const ux = dx / d, uy = dy / d, ex = R + ux * (R - 9), ey = ch / 2 + uy * (R - 9); mctx.save(); mctx.translate(ex, ey); mctx.rotate(Math.atan2(uy, ux)); mctx.fillStyle = t.color || '#ffd25a'; mctx.strokeStyle = '#000'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.moveTo(7, 0); mctx.lineTo(-5, -6); mctx.lineTo(-5, 6); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.restore(); }
+    else if (t.wp) icon(t.x, t.y, '📍', '#b44dff', 13); }
+  mctx.restore();
+  // north and the player
+  const nx = R + sa * (R - 9), ny = ch / 2 - ca * (R - 9); mctx.font = 'bold 10px sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.lineWidth = 3; mctx.strokeStyle = '#000'; mctx.strokeText('N', nx, ny); mctx.fillStyle = '#ff5050'; mctx.fillText('N', nx, ny);
+  mctx.save(); mctx.translate(R, ch / 2); mctx.rotate((G.inCar ? G.inCar.angle : P.angle) + ang);
+  mctx.fillStyle = '#fff'; mctx.strokeStyle = '#000'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.moveTo(8, 0); mctx.lineTo(-6, -6); mctx.lineTo(-3, 0); mctx.lineTo(-6, 6); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.restore();
+}
 function renderMinimap() {
   const cw = mini.clientWidth, ch = mini.clientHeight; if (!cw) return;
   if (mini.width !== cw * DPR) { mini.width = cw * DPR; mini.height = ch * DPR; }
   mctx.setTransform(DPR, 0, 0, DPR, 0, 0); mctx.clearRect(0, 0, cw, ch);
+  if (R3 && G.player) return renderMinimap3D(cw, ch);
   const mp = G.inside && G.insideDef ? G.insideDef.door : G.player;
   if (R3 && G.player) { const s0 = cw / W, z0 = W / 1500; mctx.fillStyle = '#111'; mctx.fillRect(0, 0, cw, ch); mctx.translate(cw / 2, ch / 2); mctx.rotate(-G.cam.yaw - Math.PI / 2); mctx.scale(z0, z0); mctx.translate(-mp.x * s0, -mp.y * s0); }
   { // draw only the part of the map around the player (scaling the whole big map every frame is very slow)
@@ -3749,7 +3820,7 @@ function missionTarget() {
   return null;
 }
 function buildMarkers() {
-  const L = [];
+  const L = []; try { updateRoute(G.rdt || 0.016); } catch (e) { console.error(e); }
   if (G.attract || !G.player) { G.markers = L; return; }
   if (missionAvailable() && !G.gf.riding) L.push({ key: 'giver', x: G.gf.x, y: G.gf.y, r: 24, color: GF_PAINT, beam: false });
   const m = G.mission;
@@ -3766,6 +3837,7 @@ function buildMarkers() {
   }
   if (G.war) { const c = blockCenter(G.war.block); L.push({ key: 'war', x: c.x, y: c.y, r: 190, color: '#ff4d4d', beam: false, big: true }); }
   if (G.attack) { const c = blockCenter(G.attack.block); L.push({ key: 'attack', x: c.x, y: c.y, r: 190, color: '#ffb000', beam: true, big: true }); }
+  if (G.waypoint && !G.inside) L.push({ key: 'wp', x: G.waypoint.x, y: G.waypoint.y, r: 40, color: '#b44dff', beam: true, label: 'WAYPOINT' });
   G.markers = L;
 }
 function updateTerritory(dt) {
@@ -3988,6 +4060,7 @@ function pollPad(dt) {
   if (!PAD.on) return;
   // story box: A / B / + continue
   if (G.dialog) { if (hit(0) || hit(1) || hit(9)) storyNext(); return; }
+  if (CM.on) { cmPad(B, hit, dt); return; }
   const ui = padUI();
   if (ui) {
     input.padFire = false;
@@ -4015,6 +4088,11 @@ function pollPad(dt) {
     G.cam.yaw += cx * 3.1 * k * G.rdt; G.cam.pitch = clamp(G.cam.pitch + cy * 1.9 * k * G.rdt, PITCH_MIN, PITCH_MAX); G.cam.lookT = G.time;
   }
   input.padFire = G.inCar ? !!B[5] : PAD.rt > 0.35;
+  if (!G.inCar && PAD.lt > 0.3) {   // ZL / LT: soft lock-on to the nearest threat near the crosshair
+    let best = null, bs = 0.5; const P = G.player;
+    for (const r of G.robots) { if (r.dead || r === P || r.kind === 'civ' || r.cd || r.gf || r.tyler || r.riding || (r.inside || null) !== (G.inside || null)) continue; const d = dist(r.x, r.y, P.x, P.y); if (d > 700) continue; const da = Math.abs(angDiff(G.cam.yaw, Math.atan2(r.y - P.y, r.x - P.x))); const sc = da + d / 3000; if (sc < bs) { bs = sc; best = r; } }
+    if (best) { G.cam.yaw += angDiff(G.cam.yaw, Math.atan2(best.y - P.y, best.x - P.x)) * (1 - Math.exp(-7 * G.rdt)); G.lockT = best; } else G.lockT = null;
+  } else G.lockT = null;
   const pr = input.pressed;
   if (hit(0)) { if (!G.inCar && placeHere()) pr.KeyB = true; else pr.KeyE = true; }   // A: enter a place / talk, else get in or out of a car
   if (hit(1) && !G.inCar) pr.ShiftLeft = true;                                      // B: dash (held in a car = handbrake)
@@ -4035,6 +4113,132 @@ function handlePausedKeys(pr) {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G.wheel) closeWheel(false); if (G.running && !G.attract && !G.paused) togglePause(); } });
 
+
+// ---------------------------------------------------------------- city map (real South Boston): zoom, pan, waypoints
+const CM = { on: false, x: 0, y: 0, z: 0.1, layers: null, ptrs: new Map(), moved: 0, last: null, pinch: null, info: null, raf: 0 };
+function openAnyMap() { if (REAL_WANTED && R3 && (REAL || REAL_P) && !(G.running && !G.attract && G.world && !G.world.real)) openCityMap(); else openMap(); }
+async function openCityMap() {
+  if (!REAL) { toast('Loading South Boston…'); await REAL_P; if (!REAL) { openMap(); return; } }
+  const D = REAL; if (!CM.layers) cmBuild(D);
+  const inGame = G.running && !G.attract && G.world && G.world.real;
+  if (inGame) { G.paused = true; if (document.pointerLockElement) document.exitPointerLock(); }
+  const P = inGame && G.player ? (G.inside && G.insideDef ? G.insideDef.door : G.player) : { x: D.spawn[0], y: D.spawn[1] };
+  CM.on = true; CM.x = P.x; CM.y = P.y; CM.z = 0.16; CM.info = null;
+  hide('screen-pause'); hide('screen-map'); show('screen-citymap');
+  $('cm-play').classList.toggle('hidden', inGame); $('cm-close').textContent = inGame ? 'Back' : 'Close';
+  cmInfo(null); cmDraw();
+  clearInterval(CM.tick); CM.tick = setInterval(() => { if (CM.on) cmDraw(); }, 500);
+}
+function closeCityMap() {
+  CM.on = false; clearInterval(CM.tick); hide('screen-citymap');
+  if (G.running && !G.attract) { G.paused = false; lockMouse(); } else show('screen-title');
+}
+function cmBuild(D) {
+  const path = (polys) => { const p = new Path2D(); for (const rs of polys) for (const r of rs) { p.moveTo(r[0], r[1]); for (let i = 2; i < r.length; i += 2) p.lineTo(r[i], r[i + 1]); p.closePath(); } return p; };
+  CM.layers = { land: path(D.land), parks: path(D.parks.map((p) => p.p)), beach: path(D.beaches), walks: path(D.walks), roads: path(D.roads), piers: path(D.piers), bld: path(D.buildings.map((b) => [b.p])),
+    turfs: (D.turfs || []).map((t) => path(t.p)) };
+  CM.D = D;
+}
+function cmView() { const c = $('citymap'); return { c, w: c.clientWidth, h: c.clientHeight }; }
+const cmToScreen = (x, y) => { const { w, h } = cmView(); return [w / 2 + (x - CM.x) * CM.z, h / 2 + (y - CM.y) * CM.z]; };
+const cmToWorld = (sx, sy) => { const { w, h } = cmView(); return [CM.x + (sx - w / 2) / CM.z, CM.y + (sy - h / 2) / CM.z]; };
+function cmClamp() { const D = CM.D; CM.z = clamp(CM.z, 0.035, 1.4); CM.x = clamp(CM.x, 0, D.meta.W); CM.y = clamp(CM.y, 0, D.meta.H); }
+function cmZoom(f, sx, sy) { const { w, h } = cmView(); sx = sx ?? w / 2; sy = sy ?? h / 2; const [wx, wy] = cmToWorld(sx, sy); CM.z *= f; cmClamp(); const [nx, ny] = cmToWorld(sx, sy); CM.x += wx - nx; CM.y += wy - ny; cmClamp(); cmDraw(); }
+function cmPlaces() {   // clickable things on the map
+  const D = CM.D, out = [];
+  for (const p of D.places || []) out.push({ x: p.x, y: p.y, t: p.n, s: p.k === 'packie' ? 'Corner store · walk in to shop' : p.k === 'tavern' ? 'Press B at the door to go in' : p.k === 'bar' ? 'Bar' : p.k === 'food' ? 'Food' : p.k === 'cafe' ? 'Café' : p.k === 'bank' ? 'Bank' : 'Pharmacy', icon: p.k === 'packie' ? '$' : p.k === 'tavern' ? '🍺' : '•', col: p.k === 'packie' ? '#ffd25a' : p.k === 'tavern' ? '#3ddc84' : 'rgba(255,255,255,.55)', big: p.k === 'packie' || p.k === 'tavern' });
+  const MN = { dorchester: 'Dorchester Heights', farragut: 'Admiral Farragut', vietnam: 'Vietnam Memorial', fort: 'Fort Independence', stone: 'Memorial' };
+  for (const m of D.memorials || []) out.push({ x: m.x, y: m.y, t: MN[m.k] || 'Memorial', s: 'Memorial', icon: '★', col: '#e8e2d0', big: m.k !== 'stone' });
+  if (D.hq) out.push({ x: D.hq.x, y: D.hq.y, t: 'Boston Dynamics HQ', s: G.liberated ? 'Liberated' : 'The old Edison plant · Big Sully waits inside', icon: G.liberated ? '✓' : '⚑', col: '#ffffff', big: true });
+  out.push({ x: D.spawn[0], y: D.spawn[1], t: 'Repair Depot', s: 'Guns, ammo, armor and repairs', icon: '+', col: '#7CFC8A', big: true });
+  return out;
+}
+function cmDraw() {
+  if (!CM.on) return; const { c, w, h } = cmView(); const dpr = DPR; if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d'), D = CM.D, L = CM.layers, th = ZONES[0].theme, z = CM.z;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = th.water; g.fillRect(0, 0, w, h);
+  g.save(); g.translate(w / 2, h / 2); g.scale(z, z); g.translate(-CM.x, -CM.y);
+  g.fillStyle = '#3b3f45'; g.fill(L.land, 'evenodd'); g.fillStyle = th.grass; g.fill(L.parks, 'evenodd'); g.fillStyle = '#d8c48f'; g.fill(L.beach, 'evenodd');
+  if (z > 0.08) { g.fillStyle = '#5d6168'; g.fill(L.walks, 'evenodd'); }
+  g.fillStyle = '#9aa0a8'; g.fill(L.roads, 'evenodd'); g.fillStyle = '#8a6a48'; g.fill(L.piers, 'evenodd'); g.fillStyle = '#7a5444'; g.fill(L.bld);
+  const live = G.running && !G.attract && G.world && G.world.real;
+  if (live && G.turf.length) L.turfs.forEach((p, b) => { const o = G.turf[b]; if (!o) return; g.fillStyle = G.war && G.war.block === b ? 'rgba(255,77,77,.45)' : o === 'cd' ? 'rgba(200,25,34,.33)' : 'rgba(238,241,245,.12)'; g.fill(p, 'evenodd'); });
+  if (live && G.route) { g.strokeStyle = G.waypoint ? '#b44dff' : '#ffd25a'; g.lineWidth = Math.max(5 / z, 14); g.lineCap = g.lineJoin = 'round'; g.beginPath(); G.route.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke(); }
+  g.restore();
+  // street names
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (z > 0.11) { g.font = `600 ${z > 0.3 ? 12 : 10}px Rubik, sans-serif`; const seen = new Map(); for (const s2 of D.streets) { const [sx, sy] = cmToScreen(s2.x, s2.y); if (sx < -60 || sy < -20 || sx > w + 60 || sy > h + 20) continue; const prev = seen.get(s2.n); if (prev && Math.hypot(prev[0] - sx, prev[1] - sy) < 260) continue; seen.set(s2.n, [sx, sy]); let a = s2.a; if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI; g.save(); g.translate(sx, sy); g.rotate(a); g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.6)'; g.strokeText(s2.n, 0, 0); g.fillStyle = '#f0f0f0'; g.fillText(s2.n, 0, 0); g.restore(); } }
+  if (z <= 0.11 && z > 0.05 && D.turfs) { g.font = '700 10px Rubik, sans-serif'; const placed = []; for (const t of D.turfs) { const [sx, sy] = cmToScreen(t.c[0], t.c[1]), tw = g.measureText(t.n).width / 2 + 4; if (placed.some((q) => Math.abs(q[0] - sx) < tw + q[2] && Math.abs(q[1] - sy) < 14)) continue; placed.push([sx, sy, tw]); g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.5)'; g.strokeText(t.n, sx, sy); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(t.n, sx, sy); } }
+  // places
+  const ic = (x, y, txt, col, size) => { const [sx, sy] = cmToScreen(x, y); if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) return; g.font = `bold ${size}px sans-serif`; g.lineWidth = 3.5; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(txt, sx, sy); g.fillStyle = col; g.fillText(txt, sx, sy); };
+  for (const p of cmPlaces()) { if (!p.big && z < 0.25) continue; ic(p.x, p.y, p.icon, p.col, p.big ? 16 : 12); if (z > 0.3 && p.big) { const [sx, sy] = cmToScreen(p.x, p.y); g.font = '700 11px Rubik, sans-serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.7)'; g.strokeText(p.t, sx, sy + 15); g.fillStyle = '#fff'; g.fillText(p.t, sx, sy + 15); } }
+  if (live) {
+    const t = objectiveTarget(); if (t && t.x < W) ic(t.x, t.y, '◆', t.color || '#ffd25a', 18);
+    if (G.gf && !G.gf.dead && !G.gf.riding && !G.inside) ic(G.gf.x, G.gf.y, '♥', '#ff5fb8', 14);
+    if (G.boss && !G.boss.dead && !G.boss.inside) ic(G.boss.x, G.boss.y, '☠', '#ffd700', 16);
+    const P = G.inside && G.insideDef ? G.insideDef.door : G.player, [px, py] = cmToScreen(P.x, P.y);
+    g.save(); g.translate(px, py); g.rotate(G.inCar ? G.inCar.angle : G.player.angle); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(12, 0); g.lineTo(-8, -8); g.lineTo(-4, 0); g.lineTo(-8, 8); g.closePath(); g.fill(); g.stroke(); g.restore();
+  }
+  if (G.waypoint) ic(G.waypoint.x, G.waypoint.y - 12 / z, '📍', '#b44dff', 22);
+  $('cm-clear').classList.toggle('hidden', !G.waypoint);
+}
+function cmInfo(p) {
+  CM.info = p; const el = $('cm-info'); if (!p) { el.classList.add('hidden'); return; }
+  $('cm-info-t').textContent = p.t; const P = G.running && !G.attract && G.player ? G.player : null;
+  $('cm-info-s').textContent = p.s + (P ? ' · ' + Math.round(dist(P.x, P.y, p.x, p.y) / 6) + 'm' : '');
+  el.classList.remove('hidden');
+}
+function cmSnap(x, y) {   // waypoints land on the nearest street
+  const D = CM.D; let best = null, bd = Infinity;
+  for (const [a, b] of D.edges) { const A = D.nodes[a], B = D.nodes[b], L2 = (B[0] - A[0]) ** 2 + (B[1] - A[1]) ** 2 || 1, t = clamp(((x - A[0]) * (B[0] - A[0]) + (y - A[1]) * (B[1] - A[1])) / L2, 0, 1), px = A[0] + (B[0] - A[0]) * t, py = A[1] + (B[1] - A[1]) * t, d = (px - x) ** 2 + (py - y) ** 2; if (d < bd) { bd = d; best = { x: px, y: py }; } }
+  return best || { x, y };
+}
+function cmSetWaypoint(x, y, label) {
+  const s2 = cmSnap(x, y); G.waypoint = { x: s2.x, y: s2.y }; G.routeT = 0; SFX.click();
+  if (G.running && !G.attract && G.player && G.world && G.world.real) { const f = G.inside && G.insideDef ? G.insideDef.door : G.player; G.route = findRoute(f.x, f.y, s2.x, s2.y); }
+  cmInfo({ x: s2.x, y: s2.y, t: label || 'Waypoint set', s: 'Follow the purple line on the minimap' }); $('cm-info-go').textContent = 'Clear'; CM.infoWp = true; cmDraw();
+}
+function cmTap(sx, sy) {
+  let best = null, bd = 22;
+  for (const p of cmPlaces()) { if (!p.big && CM.z < 0.25) continue; const [px, py] = cmToScreen(p.x, p.y), d = Math.hypot(px - sx, py - sy); if (d < bd) { bd = d; best = p; } }
+  if (best) { cmInfo(best); $('cm-info-go').textContent = 'Set waypoint'; CM.infoWp = false; cmDraw(); return; }
+  const [wx, wy] = cmToWorld(sx, sy); cmSetWaypoint(wx, wy);
+}
+{
+  const cv = $('citymap');
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); cv.setPointerCapture(e.pointerId); CM.ptrs.set(e.pointerId, { x: evX(e), y: evY(e) }); CM.moved = 0; if (CM.ptrs.size === 2) { const [a, b] = [...CM.ptrs.values()]; CM.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: CM.z }; } cv.classList.add('drag'); });
+  cv.addEventListener('pointermove', (e) => {
+    const p = CM.ptrs.get(e.pointerId); if (!p) return; const ex = evX(e), ey = evY(e), dx = ex - p.x, dy = ey - p.y; p.x = ex; p.y = ey; CM.moved += Math.abs(dx) + Math.abs(dy);
+    if (CM.ptrs.size >= 2 && CM.pinch) { const [a, b] = [...CM.ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); cmZoom((CM.pinch.z * d / CM.pinch.d) / CM.z, (a.x + b.x) / 2, (a.y + b.y) / 2); return; }
+    CM.x -= dx / CM.z; CM.y -= dy / CM.z; cmClamp(); cmDraw();
+  });
+  const up = (e) => { const p = CM.ptrs.get(e.pointerId); CM.ptrs.delete(e.pointerId); if (CM.ptrs.size < 2) CM.pinch = null; if (!CM.ptrs.size) cv.classList.remove('drag'); if (p && CM.moved < 8 && e.type === 'pointerup') cmTap(evX(e), evY(e)); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); cmZoom(Math.exp(-e.deltaY * 0.0015), evX(e), evY(e)); }, { passive: false });
+  bindTap('cm-zin', () => cmZoom(1.4)); bindTap('cm-zout', () => cmZoom(1 / 1.4));
+  bindTap('cm-me', () => { const P = G.running && !G.attract && G.player ? (G.inside && G.insideDef ? G.insideDef.door : G.player) : { x: CM.D.spawn[0], y: CM.D.spawn[1] }; CM.x = P.x; CM.y = P.y; cmDraw(); });
+  bindTap('cm-clear', () => { G.waypoint = null; G.route = null; G.routeT = 0; cmInfo(null); cmDraw(); });
+  bindTap('cm-info-go', () => { if (CM.infoWp) { G.waypoint = null; G.route = null; cmInfo(null); cmDraw(); } else if (CM.info) cmSetWaypoint(CM.info.x, CM.info.y, CM.info.t); });
+  bindTap('cm-close', () => closeCityMap());
+  bindTap('cm-play', () => { CM.on = false; clearInterval(CM.tick); hide('screen-citymap'); if (window.CTA_GATED) { show('screen-title'); if (window.CTA_GATE) window.CTA_GATE(); return; } goLandscape(); startZone(0); });
+  bindTap('btn-tmap', () => { hide('screen-title'); openCityMap(); });
+  window.addEventListener('keydown', (e) => {
+    if (!CM.on) return; const k = e.code, step = 140 / CM.z;
+    const used = { Escape: () => closeCityMap(), KeyM: () => closeCityMap(), Equal: () => cmZoom(1.3), NumpadAdd: () => cmZoom(1.3), Minus: () => cmZoom(1 / 1.3), NumpadSubtract: () => cmZoom(1 / 1.3),
+      ArrowLeft: () => { CM.x -= step; }, KeyA: () => { CM.x -= step; }, ArrowRight: () => { CM.x += step; }, KeyD: () => { CM.x += step; }, ArrowUp: () => { CM.y -= step; }, KeyW: () => { CM.y -= step; }, ArrowDown: () => { CM.y += step; }, KeyS: () => { CM.y += step; },
+      Enter: () => cmSetWaypoint(CM.x, CM.y), Space: () => cmSetWaypoint(CM.x, CM.y), KeyC: () => { G.waypoint = null; G.route = null; cmInfo(null); } }[k];
+    if (!used) return; e.preventDefault(); e.stopImmediatePropagation(); used(); cmClamp(); cmDraw();
+  }, true);
+}
+// controller on the city map: left stick pans, right stick / ZL ZR zoom, A waypoint at the crosshair, Y clears, B closes
+function cmPad(B, hit, dt) {
+  const sp = 900 / CM.z * dt; if (PAD.lx || PAD.ly) { CM.x += PAD.lx * sp; CM.y += PAD.ly * sp; }
+  const zf = (PAD.rt - PAD.lt) * 1.8 - PAD.ry * 1.8; if (zf) CM.z *= Math.exp(zf * dt);
+  if (PAD.lx || PAD.ly || zf) { cmClamp(); cmDraw(); }
+  if (hit(0)) cmSetWaypoint(CM.x, CM.y); if (hit(3)) { G.waypoint = null; G.route = null; cmInfo(null); cmDraw(); }
+  if (hit(1) || hit(8) || hit(9)) closeCityMap();
+}
+
 // ---------------------------------------------------------------- buttons
 function bindTap(id, fn) {
   const el = $(id);
@@ -4046,7 +4250,8 @@ bindTap('btn-help', () => { show('screen-help'); });
 bindTap('btn-help-close', () => { hide('screen-help'); });
 bindTap('btn-resume', () => { togglePause(); lockMouse(); });
 bindTap('btn-pause', () => togglePause());
-bindTap('btn-pmap', () => openMap());
+bindTap('btn-pmap', () => openAnyMap());
+bindTap('btn-chapters', () => openMap());
 bindTap('btn-phelp', () => show('screen-help'));
 bindTap('btn-sound', () => { SFX.setMuted(!SFX.muted); $('btn-sound').textContent = 'Sound: ' + (SFX.muted ? 'Off' : 'On'); try { localStorage.setItem('cta_muted', SFX.muted ? '1' : '0'); } catch (e) {} });
 bindTap('btn-quit', () => { writeSave(); hide('screen-pause'); hide('hud'); startAttract(); show('screen-title'); });
@@ -4083,7 +4288,7 @@ bindTap('yt-min', () => { stopYT(); radioPill(true); });
 bindTap('yt-hide', () => { applyStation(2, true); toast('📻 Radio off (R in a car to turn it back on)'); });
 { const sb = $('tb-swap'); let swT = 0, swTimer = null; sb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); SFX.resume(); swT = performance.now(); swTimer = setTimeout(() => { swTimer = null; openWheel(); }, 320); }); for (const t of ['pointerup', 'pointercancel']) sb.addEventListener(t, (e) => { e.preventDefault(); if (swTimer) { clearTimeout(swTimer); swTimer = null; if (!G.wheel) cycleWeapon(1); } }); }
 bindTap('weapon', () => cycleWeapon(1));
-bindTap('minimap-wrap', () => openMap());
+bindTap('minimap-wrap', () => openAnyMap());
 
 try { SFX.setStation(0); if (localStorage.getItem('cta_muted') === '1') SFX.setMuted(true); if (localStorage.getItem('cta_music') === '0') SFX.setMusic(false); } catch (e) {}
 if (matchMedia('(pointer:coarse)').matches) { input.touchMode = true; setTouchUI(true); }
