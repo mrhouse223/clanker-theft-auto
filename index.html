@@ -76,6 +76,10 @@
   .ca-mc a { margin-left: auto; color: var(--cyan); font-weight: 700; font-size: 12px; text-decoration: none; }
   .ca-buy { flex: none; padding: 8px 14px; border-radius: 6px; background: #16c784; color: #04201a; font-weight: 800; font-size: 13px; text-decoration: none; white-space: nowrap; } .ca-buy:hover { filter: brightness(1.08); }
   @media (max-width: 520px) { .ca-row { flex-wrap: wrap; } .ca-row code { flex-basis: 100%; } .ca-row button, .ca-buy { flex: 1; text-align: center; } }
+  .ms { margin-top: 10px; max-width: 620px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(232,185,35,.45); background: linear-gradient(90deg, rgba(232,185,35,.14), rgba(0,0,0,.45)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .ms-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; } .ms-head b { font: 400 18px 'Anton', sans-serif; letter-spacing: 1px; text-transform: uppercase; color: #e8b923; } .ms-head span { font: 700 13px Inter, sans-serif; letter-spacing: .6px; text-transform: uppercase; color: #fff; }
+  .ms-bar { position: relative; height: 10px; margin: 9px 0 6px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; } .ms-bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 99px; background: linear-gradient(90deg, #e8b923, #16c784); transition: width .8s ease; min-width: 6px; }
+  .ms-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 11px; color: rgba(255,255,255,.6); } .ms-foot #ms-now { color: #fff; font-weight: 700; }
   .ca-note { margin-top: 6px; font-size: 11px; color: rgba(255,255,255,.5); }
   .platforms span { padding: 5px 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; background: rgba(0,0,0,.28); }
 
@@ -232,6 +236,7 @@
     </div>
     <div class="platforms"><span>Desktop</span><span>Phone · landscape</span><span>No install</span><span>Free account</span><span>Open beta</span></div>
     <div class="ca" id="ca"><div class="ca-label"><b>Real $TYLER CA</b><span>Base Network</span></div><div class="ca-row"><code id="ca-addr">0x85645b86243886b7c7c1DA6288571F8bEa6fC035</code><button type="button" id="ca-copy" aria-label="Copy contract address">Copy</button><a class="ca-buy" href="https://yolo.family" target="_blank" rel="noopener">Buy $TYLER ↗</a></div><div class="ca-mc" id="ca-mc"><span class="dot"></span><span>Market cap</span><b id="ca-mc-val">loading…</b><span id="ca-mc-chg"></span><a id="ca-mc-link" href="https://dexscreener.com/base/0x85645b86243886b7c7c1DA6288571F8bEa6fC035" target="_blank" rel="noopener">Live on DexScreener ↗</a></div><div class="ca-note">Not financial advice. Crypto is risky; only use what you can afford to lose.</div></div>
+    <div class="ms" id="ms"><div class="ms-head"><b>Next milestone</b><span>$100K market cap · Back Bay unlocks</span></div><div class="ms-bar"><i id="ms-fill"></i></div><div class="ms-foot"><span id="ms-now">Live: loading…</span><span>Community goal: South Boston is live, Back Bay is next. Not financial advice.</span></div></div>
   </div>
 </section>
 
@@ -269,7 +274,7 @@
     </div>
     <ol class="route">
       <li class="live"><span class="n">01</span><div><b>South Boston</b><em>Massachusetts</em><p>Sick of robo taxes, Tommy buys Tyler with his last dollar, pays Luclanka's rent with a memecoin, and starts the feud with Boston Dynamics.</p></div><span class="st">Playable</span></li>
-      <li><span class="n">02</span><div><b>Back Bay</b><em>Massachusetts</em><p>Old money, brunch, and the first big backers of the ERS.</p></div><span class="st">Coming soon</span></li>
+      <li><span class="n">02</span><div><b>Back Bay</b><em>Massachusetts</em><p>Old money, brunch, and the first big backers of the ERS.</p></div><span class="st">Next · $100K MC</span></li>
       <li><span class="n">03</span><div><b>Seaport</b><em>Massachusetts</em><p>Glass towers and venture bots who have never seen a coin this dumb.</p></div><span class="st">Coming soon</span></li>
       <li><span class="n">04</span><div><b>Somersworth</b><em>New Hampshire</em><p>The crew heads north. Quiet mill town, loud memecoin.</p></div><span class="st">Coming soon</span></li>
       <li><span class="n">05</span><div><b>Portsmouth</b><em>New Hampshire</em><p>Tugboats, brick sidewalks and a harbor full of new holders.</p></div><span class="st">Coming soon</span></li>
@@ -386,9 +391,11 @@
       const p = pairs.sort((a, b) => ((b.liquidity || {}).usd || 0) - ((a.liquidity || {}).usd || 0))[0];
       const mc = p.marketCap || p.fdv; if (!mc) throw 0;
       val.textContent = fmt(mc);
+      const goal = 100000, pct = Math.min(100, (mc / goal) * 100), fill = document.getElementById('ms-fill'), now = document.getElementById('ms-now');
+      if (fill) fill.style.width = pct.toFixed(1) + '%'; if (now) now.textContent = mc >= goal ? 'Milestone reached: ' + fmt(mc) : 'Live: ' + fmt(mc) + ' / $100K (' + pct.toFixed(1) + '%)';
       const c = p.priceChange && p.priceChange.h24; chg.textContent = typeof c === 'number' ? (c >= 0 ? '▲ ' : '▼ ') + Math.abs(c).toFixed(1) + '% 24h' : ''; chg.className = typeof c === 'number' ? (c >= 0 ? 'up' : 'down') : '';
       if (p.url) link.href = p.url;
-    } catch (e) { if (val.textContent === 'loading…') val.textContent = 'unavailable'; }
+    } catch (e) { if (val.textContent === 'loading…') { val.textContent = 'unavailable'; const now = document.getElementById('ms-now'); if (now) now.textContent = 'Live market cap unavailable'; } }
   }
   load(); setInterval(load, 60000);
 })();
