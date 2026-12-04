@@ -5,7 +5,8 @@
 const ZONES = window.ZONES;
 const CIV_LINES = window.CIV_LINES;
 const TAU = Math.PI * 2;
-const W = 3200, H = 3200, BLK = 400, ROAD = 96, HALF = 48;
+let W = 3200, H = 3200;   // world size: 3200 for the grid turfs, bigger for the real South Boston map
+const BLK = 400, ROAD = 96, HALF = 48;
 
 // ---------------------------------------------------------------- utils
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -229,15 +230,16 @@ function writeSave() {
 }
 
 // ---------------------------------------------------------------- spatial grid (static blockers)
-const GCS = 200, GCOLS = W / GCS;
-let gridCells = [], gridStamp = 1;
+const GCS = 200;
+let GCOLS = 16, GROWS = 16, gridCells = [], gridStamp = 1;
 const qOut = [];
 function buildGrid() {
-  gridCells = Array.from({ length: GCOLS * GCOLS }, () => []);
+  GCOLS = Math.ceil(W / GCS); GROWS = Math.ceil(H / GCS);
+  gridCells = Array.from({ length: GCOLS * GROWS }, () => []);
   const w = G.world;
   const add = (o, x0, y0, x1, y1) => {
     const i0 = clamp(Math.floor(x0 / GCS), 0, GCOLS - 1), i1 = clamp(Math.floor(x1 / GCS), 0, GCOLS - 1);
-    const j0 = clamp(Math.floor(y0 / GCS), 0, GCOLS - 1), j1 = clamp(Math.floor(y1 / GCS), 0, GCOLS - 1);
+    const j0 = clamp(Math.floor(y0 / GCS), 0, GROWS - 1), j1 = clamp(Math.floor(y1 / GCS), 0, GROWS - 1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) gridCells[j * GCOLS + i].push(o);
   };
   for (const s of w.solids) add(s, s.x, s.y, s.x + s.w, s.y + s.h);
@@ -247,7 +249,7 @@ function buildGrid() {
 function queryGrid(x0, y0, x1, y1) {
   gridStamp++; qOut.length = 0;
   const i0 = clamp(Math.floor(x0 / GCS), 0, GCOLS - 1), i1 = clamp(Math.floor(x1 / GCS), 0, GCOLS - 1);
-  const j0 = clamp(Math.floor(y0 / GCS), 0, GCOLS - 1), j1 = clamp(Math.floor(y1 / GCS), 0, GCOLS - 1);
+  const j0 = clamp(Math.floor(y0 / GCS), 0, GROWS - 1), j1 = clamp(Math.floor(y1 / GCS), 0, GROWS - 1);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     for (const o of gridCells[j * GCOLS + i]) if (o._s !== gridStamp) { o._s = gridStamp; qOut.push(o); }
   }
@@ -299,7 +301,47 @@ function freeAt(x, y, r) {
 }
 
 // ---------------------------------------------------------------- world generation
+// Real South Boston (test build): play.html?map=real loads data/southie-slice.json (built by tools/build_slice.py).
+const REAL_WANTED = /[?&]map=real\b/.test(location.search);
+let REAL = null;
+const REAL_P = REAL_WANTED ? fetch('data/southie-slice.json').then((r) => r.json()).then((d) => { REAL = d; return d; }).catch((e) => { console.error(e); toast('Could not load the real South Boston map.'); return null; }) : null;
+function buildWorldReal(z, D) {
+  W = D.meta.W; H = D.meta.H;
+  const R = rng(99);
+  const w = { real: D, solids: [], waters: [], waterDraw: [], trees: [], nodes: [], edges: [], lots: [], parks: [], plazas: [], labels: [],
+    parking: [], decor: [], specks: [], stores: [], tags: [], props: [], courts: [], hq: null, depot: null, city: false, lamps: [] };
+  for (const b of D.buildings) for (const [x, y, bw, bh] of b.r) w.solids.push({ x, y, w: bw, h: bh, hgt: b.h, color: '#8a3f2e', solid: true, ac: [], real: true });
+  for (const [x, y, rw, rh] of D.waterRects) w.waters.push({ x, y, w: rw, h: rh, isWater: true });
+  w.inWater = (x, y) => { for (const o of queryGrid(x, y, x, y)) if (o.isWater && x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) return true; return false; };
+  w.nodes = D.nodes.map(([x, y]) => ({ x, y, land: true, links: [] }));
+  for (const [a, b, hw, cls] of D.edges) { w.edges.push({ a, b, hw, main: cls === 0, bridge: false }); w.nodes[a].links.push(b); w.nodes[b].links.push(a); }
+  for (const [x, y] of D.trees) w.trees.push({ c: true, x, y, r: 13 + R() * 8, shade: R() });
+  // street trees and lamp posts along the sidewalks
+  for (const e of w.edges) {
+    const A = w.nodes[e.a], B = w.nodes[e.b], L = dist(A.x, A.y, B.x, B.y); if (L < 120) continue;
+    const ux = (B.x - A.x) / L, uy = (B.y - A.y) / L, nx = -uy, ny = ux;
+    for (let t = 60; t < L - 60; t += 230) {
+      const sd = (t / 230) % 2 < 1 ? 1 : -1, off = e.hw + 9;
+      w.lamps.push([A.x + ux * t + nx * off * sd, A.y + uy * t + ny * off * sd]);
+      if (!e.main && R() < 0.35) { const tt = t + 115; if (tt < L - 40) w.trees.push({ c: true, x: A.x + ux * tt - nx * off * sd, y: A.y + uy * tt - ny * off * sd, r: 11 + R() * 5, shade: R() }); }
+    }
+  }
+  for (const [t, x, y] of D.props) {
+    if (t === 'hydrant') w.props.push({ type: 'hydrant', x, y, knocked: false, sprayT: 0 });
+    else if (t === 'box') w.props.push({ type: 'box', x, y, color: '#2c5aa0' });
+    else if (t === 'lamp') w.lamps.push([x, y]);
+  }
+  w.parking.push({ r: { x: -9, y: -9, w: 0, h: 0 }, spots: D.spots.map(([x, y, a]) => ({ x, y, a })) });
+  const [sx, sy] = D.spawn; w.depot = { x: sx, y: sy, rect: { x: sx - 30, y: sy - 30, w: 60, h: 60 } };
+  // Boston Dynamics hang out at City Point for now (real HQ placement comes with the missions)
+  const far = D.nodes.reduce((b, n) => (n[0] > b[0] && n[1] < H * 0.6 ? n : b), [0, 0]);
+  w.hq = { x: far[0] - 200, y: far[1] + 40, rect: { x: far[0] - 260, y: far[1] - 20, w: 120, h: 120 } };
+  for (const l of D.labels) if (['park', 'memorial', 'attraction', 'beach', 'castle', 'fort'].includes(l.k)) w.labels.push({ x: l.x, y: l.y, text: l.n.toUpperCase(), real: true });
+  return w;
+}
 function buildWorld(z) {
+  if (z.id === 'southie' && REAL && !G.attract) return buildWorldReal(z, REAL);
+  W = 3200; H = 3200;
   const R = rng(hashStr(z.id) + 7);
   const w = { solids: [], waters: [], waterDraw: [], trees: [], nodes: [], edges: [], lots: [], parks: [], plazas: [], labels: [],
     parking: [], decor: [], specks: [], stores: [], tags: [], props: [], courts: [], hq: null, depot: null, city: z.gen !== 'mountain' };
@@ -761,11 +803,18 @@ function addHeat(v) { if (G.attract) return; G.heat = clamp(G.heat + v, 0, 5); G
 function heatStars() { return G.heat <= 0.05 ? 0 : Math.min(5, Math.ceil(G.heat - 0.05)); }
 
 // ---------------------------------------------------------------- spawning helpers
+// On the real map the street graph is huge, so most picks come from streets near the action.
+function pickEdge() {
+  const w = G.world; if (!w.real || Math.random() < 0.15) return pick(w.edges);
+  const c = center(), near = [];
+  for (const e of w.edges) { const a = w.nodes[e.a]; if (Math.abs(a.x - c.x) < 2200 && Math.abs(a.y - c.y) < 2200) near.push(e); }
+  return near.length ? pick(near) : pick(w.edges);
+}
 function randomRoadPoint(sidewalk) {
-  const w = G.world, e = pick(w.edges), a = w.nodes[e.a], b = w.nodes[e.b];
+  const w = G.world, e = pickEdge(), a = w.nodes[e.a], b = w.nodes[e.b];
   const t = Math.random(), len = dist(a.x, a.y, b.x, b.y) || 1;
-  const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;
-  const off = sidewalk ? (Math.random() < 0.5 ? -1 : 1) * (HALF + 10) : rand(-HALF + 14, HALF - 14);
+  const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len, hw = e.hw || HALF;
+  const off = sidewalk ? (Math.random() < 0.5 ? -1 : 1) * (hw + 10) : rand(-hw + 14, hw - 14);
   return { x: lerp(a.x, b.x, t) + nx * off, y: lerp(a.y, b.y, t) + ny * off, e, t };
 }
 function center() { return G.attract || !G.player ? G.cam : G.player; }
@@ -806,7 +855,7 @@ function spawnCiv(x, y) {
 function spawnTraffic(near) {
   const c = center(), w = G.world;
   for (let k = 0; k < 30; k++) {
-    const e = pick(w.edges), fwd = Math.random() < 0.5;
+    const e = pickEdge(), fwd = Math.random() < 0.5;
     const ia = fwd ? e.a : e.b, ib = fwd ? e.b : e.a, a = w.nodes[ia], b = w.nodes[ib];
     const t = rand(0.2, 0.8), len = dist(a.x, a.y, b.x, b.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
     const x = lerp(a.x, b.x, t) - Math.sin(ang) * 22, y = lerp(a.y, b.y, t) + Math.cos(ang) * 22;
@@ -2050,7 +2099,18 @@ function objectiveTarget() {
 }
 
 // ---------------------------------------------------------------- minimap
+function buildMinimapReal(w) {
+  const D = w.real, k = 0.12, th = G.zone.theme;
+  const c = document.createElement('canvas'); c.width = Math.ceil(W * k); c.height = Math.ceil(H * k); const m = c.getContext('2d'); m.scale(k, k);
+  m.fillStyle = th.water; m.fillRect(0, 0, W, H);
+  const fillPolys = (polys, col) => { m.fillStyle = col; m.beginPath(); for (const rs of polys) for (const r of rs) { m.moveTo(r[0], r[1]); for (let i = 2; i < r.length; i += 2) m.lineTo(r[i], r[i + 1]); m.closePath(); } m.fill('evenodd'); };
+  fillPolys(D.land, '#3b3f45'); fillPolys(D.parks.map((p) => p.p), th.grass); fillPolys(D.beaches, '#d8c48f');
+  fillPolys(D.walks, '#5d6168'); fillPolys(D.roads, '#8a8f97'); fillPolys(D.piers, '#8a6a48');
+  fillPolys(D.buildings.map((b) => [b.p]), '#6e4a3a');
+  G.miniBase = c;
+}
 function buildMinimap() {
+  if (G.world.real) return buildMinimapReal(G.world);
   const sz = 160, s = sz / W, w = G.world, th = G.zone.theme;
   const c = document.createElement('canvas'); c.width = sz * 2; c.height = sz * 2; const m = c.getContext('2d'); m.scale(2 * s, 2 * s);
   m.fillStyle = th.ground; m.fillRect(0, 0, W, H);
@@ -2068,7 +2128,11 @@ function renderMinimap() {
   if (mini.width !== cw * DPR) { mini.width = cw * DPR; mini.height = ch * DPR; }
   mctx.setTransform(DPR, 0, 0, DPR, 0, 0); mctx.clearRect(0, 0, cw, ch);
   if (R3 && G.player) { const s0 = cw / W, z0 = W / 1500; mctx.fillStyle = '#111'; mctx.fillRect(0, 0, cw, ch); mctx.translate(cw / 2, ch / 2); mctx.rotate(-G.cam.yaw - Math.PI / 2); mctx.scale(z0, z0); mctx.translate(-G.player.x * s0, -G.player.y * s0); }
-  mctx.drawImage(G.miniBase, 0, 0, cw, ch);
+  { // draw only the part of the map around the player (scaling the whole big map every frame is very slow)
+    const s0 = cw / W, kb = G.miniBase.width / W, c0 = R3 && G.player ? G.player : { x: W / 2, y: H / 2 }, Rr = R3 && G.player ? 1150 : Math.max(W, H);
+    const x0 = clamp(c0.x - Rr, 0, W), y0 = clamp(c0.y - Rr, 0, H), x1 = clamp(c0.x + Rr, 0, W), y1 = clamp(c0.y + Rr, 0, H);
+    if (x1 > x0 && y1 > y0) mctx.drawImage(G.miniBase, x0 * kb, y0 * kb, (x1 - x0) * kb, (y1 - y0) * kb, x0 * s0, y0 * s0, (x1 - x0) * s0, (y1 - y0) * s0);
+  }
   const s = cw / W;
   if (G.turf.length) { const bs = BLK * s; for (let b = 0; b < 64; b++) { const o = G.turf[b]; if (!o) continue; mctx.fillStyle = o === 'cd' ? 'rgba(200,25,34,.32)' : G.zone.gang.color; mctx.globalAlpha = o === 'cd' ? 1 : 0.2; mctx.fillRect((b % 8) * bs, Math.floor(b / 8) * bs, bs, bs); } mctx.globalAlpha = 1; }
   for (const m of G.markers) { mctx.strokeStyle = m.color; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(m.x * s, m.y * s, m.big ? m.r * s : 4, 0, TAU); mctx.stroke(); if (m.key === 'giver') { mctx.font = 'bold 12px sans-serif'; mctx.fillStyle = '#ffd25a'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText('!', m.x * s, m.y * s); } }
@@ -2216,7 +2280,7 @@ function setupZone(idx, attract) {
       }
     }
   }
-  G.respect = save.respect || 0; initTurf(); if (!attract && G.world.city && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; G.storyQ = []; G.dialog = null; G.afterStory = []; hide('story'); document.body.classList.remove('story-open'); if (!attract) { spawnGF(); if (G.zone.id === 'southie') southieOpening(); }
+  G.respect = save.respect || 0; initTurf(); if (!attract && G.world.city && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; G.storyQ = []; G.dialog = null; G.afterStory = []; hide('story'); document.body.classList.remove('story-open'); if (!attract) { spawnGF(); if (G.zone.id === 'southie' && !G.world.real) southieOpening(); }
   if (!attract && G.world.city) { const dep = blockAt(d.x, d.y), owned = []; G.turf.forEach((t, b) => { if (t === 'cd' && b !== dep) owned.push(b); }); for (let i = 0; i < Math.min(4, owned.length); i++) { const p = freePointInBlock(pick(owned)); if (p) spawnCD(p.x, p.y); } }
   if (!attract) placeBolts();
   for (const st of G.world.stores) if (st.stages) st.dancers = st.stages.map(([x, y], i) => { const d = new Robot(x, y, 'civ', { kind: 'civ', paint: ['#ff4fd8', '#b35cff', '#e8b923'][i % 3] }); d.ph = i * 2.1; return d; });
@@ -2226,6 +2290,7 @@ function setupZone(idx, attract) {
   SFX.setMood(idx, 0);
 }
 function startZone(idx) {
+  if (REAL_WANTED && !REAL && ZONES[idx].id === 'southie') { toast('Loading real South Boston…'); REAL_P.then((d) => { if (d) startZone(idx); }); return; }
   setupZone(idx, false);
   G.running = true; G.paused = false;
   hide('screen-title'); hide('screen-map'); hide('screen-pause'); hide('screen-dead'); show('hud');
@@ -3334,7 +3399,7 @@ function nagGF(m, dt, msg) { m.nagT -= dt; if (m.nagT <= 0) { m.nagT = 4; toast(
 function crewNear() { const P = G.player; return G.homies.some((h) => !h.dead && (h.riding || dist(h.x, h.y, P.x, P.y) < 170)); }
 function updateMission(dt) {
   G.missionCD -= dt;
-  if ((!G.mission || G.mission.done) && isSouthie() && sbStory().intro && !save.rentPaid && !storyBusy() && missionAvailable()) startMission('rent');   // first mission starts itself after the opening
+  if ((!G.mission || G.mission.done) && isSouthie() && !G.world.real && sbStory().intro && !save.rentPaid && !storyBusy() && missionAvailable()) startMission('rent');   // first mission starts itself after the opening
   const m = G.mission; if (!m || m.done) return; const P = G.player, g = G.gf;
   m.t += dt; m.timeLeft -= dt;
   if (P.dead) return failMission(STORY[m.type] ? 'You got scrapped. Boston Dynamics posted about it.' : 'You got scrapped. She posted about it.');
@@ -3827,7 +3892,7 @@ resize();
 (async () => {
   try { await Promise.race([Promise.all([document.fonts.load('40px "Pirata One"'), document.fonts.load('30px "Permanent Marker"')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) {}
   if (!/[?&]2d\b/.test(location.search) && window.Render3D) {
-    try { R3 = window.Render3D({ canvas: $('three'), G, W, H, WEAP, STORES, mobile: matchMedia('(pointer:coarse)').matches, darkness, heatStars, bakeGround, rayWalls, thunder: () => { SFX.boom(0.3); shake(3); } }); } catch (e) { console.error(e); R3 = null; }
+    try { R3 = window.Render3D({ canvas: $('three'), G, W, H, dims: () => ({ W, H }), WEAP, STORES, mobile: matchMedia('(pointer:coarse)').matches, darkness, heatStars, bakeGround, rayWalls, thunder: () => { SFX.boom(0.3); shake(3); } }); } catch (e) { console.error(e); R3 = null; }
   }
   if (R3) { document.body.classList.add('mode3d'); R3.resize(SW, SH); }
   else $('three').style.display = 'none';

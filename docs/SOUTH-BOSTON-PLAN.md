@@ -2,7 +2,9 @@
 
 Goal: replace the procedural "South Boston" turf with a 3D recreation of the real neighborhood (Broadway, the Point, City Point, Castle Island, Carson Beach, Dorchester Heights, the Seaport edge), playable in the existing engine on desktop and phone.
 
-Status: **data pipeline done** (section 3). Engine work (section 4) not started.
+Status: **slice 1 playable as a test build** at `play.html?map=real` (Broadway from Dorchester St to L St, City Point, Castle Island). The live game still uses the grid South Boston.
+
+Slice 1 (`tools/build_slice.py` -> `data/southie-slice.json`): 6 game units per metre (heights x14), rotated 1.4 deg so the street grid lines up with the axes. Real footprints are extruded and merged per 2400-unit chunk; collision uses box covers of the footprints. Roads, sidewalks, parks, beach, piers and land are polygon meshes. Traffic, pedestrians and gangs spawn from streets near the player. Not yet on the real map: the story and missions, turf wars, stores, and the HQ (Boston Dynamics are placed at City Point for now). Rebuild with `tools/.venv/bin/python tools/build_slice.py`.
 
 Run it:
 

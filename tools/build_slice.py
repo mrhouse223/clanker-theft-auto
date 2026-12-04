@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Cut the first playable slice of real South Boston out of data/southie.json and bake it into game units.
+
+Slice: Broadway from Dorchester St to L St, City Point and Castle Island (Reserved Channel to Carson Beach).
+Output: data/southie-slice.json, everything already in game units (+x east, +y south, origin at the slice's NW corner).
+
+Game scale: 6 units per metre horizontally (robots and cars are oversized, like every GTA-style map), heights x14.
+The map is rotated ~2 degrees so Southie's street grid lines up with the axes; that lets the engine use axis-aligned
+boxes for building collision while the renderer extrudes the real footprints.
+
+Run:  tools/.venv/bin/python tools/build_slice.py
+Data (c) OpenStreetMap contributors, ODbL.
+"""
+import json, math, os, random
+from shapely.geometry import Polygon, MultiPolygon, LineString, Point, box
+from shapely.ops import unary_union
+from shapely import affinity
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, '..', 'data', 'southie.json')
+OUT = os.path.join(HERE, '..', 'data', 'southie-slice.json')
+
+S = 6.0            # game units per metre
+HS = 14.0          # game height units per metre
+CROP = (1450, 1050, 4526, 2450)   # slice in source metres (x0, y0, x1, y1) after rotation
+MARGIN = 500       # metres of extra water/land drawn around the slice (not playable)
+SIDEWALK = 16      # game units
+ROAD_MIN = {'main': 120, 'hwy': 120, 'street': 88, 'service': 56}
+
+src = json.load(open(SRC))
+R = random.Random(7)
+
+# ---- grid angle: length-weighted mean of street directions near 90 degrees
+N = [(x / 10, y / 10) for x, y in src['roads']['nodes']]
+def epts(e): return [N[e['a']]] + [(x / 10, y / 10) for x, y in e['p']] + [N[e['b']]]
+acc = 0.0; wsum = 0.0
+for e in src['roads']['edges']:
+    if e['c'] not in ('street', 'main'): continue
+    p = epts(e)
+    for (x0, y0), (x1, y1) in zip(p, p[1:]):
+        L = math.hypot(x1 - x0, y1 - y0); a = math.degrees(math.atan2(y1 - y0, x1 - x0)) % 90
+        if 84 < a < 90: acc += a * L; wsum += L
+ROT = 90 - acc / wsum          # degrees to rotate (counter-clockwise in screen coords) so the grid is axis-aligned
+PIV = ((CROP[0] + CROP[2]) / 2, (CROP[1] + CROP[3]) / 2)
+print(f'grid angle correction: {ROT:.2f} deg')
+
+def tx(g):
+    """source metres geometry -> rotated, cropped game units"""
+    g = affinity.rotate(g, ROT, origin=PIV)
+    g = affinity.translate(g, -CROP[0], -CROP[1])
+    return affinity.scale(g, S, S, origin=(0, 0))
+def txp(x, y):
+    a = math.radians(ROT); dx, dy = x - PIV[0], y - PIV[1]
+    rx, ry = PIV[0] + dx * math.cos(a) - dy * math.sin(a), PIV[1] + dx * math.sin(a) + dy * math.cos(a)
+    return (rx - CROP[0]) * S, (ry - CROP[1]) * S
+
+W = round((CROP[2] - CROP[0]) * S); H = round((CROP[3] - CROP[1]) * S)
+PLAY = box(0, 0, W, H)
+VIEW = box(-MARGIN * S, -MARGIN * S, W + MARGIN * S, H + MARGIN * S)
+poly = lambda pts: Polygon([(x / 10, y / 10) for x, y in pts]).buffer(0)
+
+def rings(g, simp=1.5):
+    """polygon(s) -> list of [outer, holes...] flat int rings"""
+    out = []
+    if g.is_empty: return out
+    for p in (g.geoms if hasattr(g, 'geoms') else [g]):
+        if p.geom_type != 'Polygon' or p.area < 40: continue
+        p = p.simplify(simp, preserve_topology=True)
+        if p.is_empty: continue
+        rs = [p.exterior] + list(p.interiors)
+        out.append([[v for xy in list(r.coords)[:-1] for v in (round(xy[0]), round(xy[1]))] for r in rs])
+    return out
+
+# ---- roads: graph (traffic) + surfaces
+nodes, nid = [], {}
+def node(x, y):
+    k = (round(x), round(y))
+    if k not in nid: nid[k] = len(nodes); nodes.append([k[0], k[1]])
+    return nid[k]
+edges, road_buf, walk_buf, lines = [], [], [], []
+for e in src['roads']['edges']:
+    cls = 'main' if e['c'] in ('main', 'hwy') else e['c']
+    if cls not in ROAD_MIN: continue
+    ls = tx(LineString(epts(e))).simplify(3)
+    clip = ls.intersection(VIEW)
+    if clip.is_empty: continue
+    width = max(e['w'] * S, ROAD_MIN[cls]) if cls != 'service' else ROAD_MIN['service']
+    road_buf.append(clip.buffer(width / 2, quad_segs=4))
+    walk_buf.append(clip.buffer(width / 2 + SIDEWALK, quad_segs=4))
+    play = ls.intersection(PLAY)
+    if cls == 'service' or play.is_empty: continue
+    for seg in (play.geoms if hasattr(play, 'geoms') else [play]):
+        if seg.geom_type != 'LineString' or seg.length < 20: continue
+        c = list(seg.coords)
+        ids = [node(*c[0])] + [node(*p) for p in c[1:]]
+        for a, b in zip(ids, ids[1:]):
+            if a != b: edges.append([a, b, round(width / 2), 0 if cls == 'main' else 1])
+        if cls == 'main': lines.append([v for xy in c for v in (round(xy[0]), round(xy[1]))])
+roads = unary_union(road_buf)
+walks = unary_union(walk_buf).difference(roads)
+road_keepout = unary_union(walk_buf)
+
+# ---- water, land, parks, beaches, piers, parking
+water = unary_union([tx(poly(w['p'])) for w in src['water']]).intersection(VIEW)
+piers = unary_union([tx(poly(p['p'])) for p in src['piers']]).intersection(VIEW)
+SRCBOX = tx(box(0, 0, src['meta']['w'] / 10, src['meta']['h'] / 10))   # beyond the fetched data it's harbour
+land = VIEW.intersection(SRCBOX).difference(water)
+parks = [(tx(poly(p['p'])).intersection(VIEW), p.get('k', 'park')) for p in src['parks']]
+beaches = unary_union([tx(poly(b['p'])) for b in src['beaches']]).intersection(VIEW)
+parking = unary_union([tx(poly(p['p'])) for p in src['parking']]).intersection(VIEW).difference(roads)
+
+# water collision: rasterise (water minus piers) inside the playable box into merged rects
+def rect_cover(g, cell):
+    """polygon -> axis-aligned rects covering it (cell-centre rasterisation, runs merged vertically)"""
+    if g.is_empty: return []
+    x0, y0, x1, y1 = g.bounds
+    from shapely import prepared
+    pg = prepared.prep(g)
+    rows = {}
+    j = 0; y = y0
+    while y < y1:
+        runs = []; i0 = None; x = x0
+        while x < x1 + cell:
+            inside = x < x1 and pg.contains(Point(x + cell / 2, y + cell / 2))
+            if inside and i0 is None: i0 = x
+            if not inside and i0 is not None: runs.append((round(i0), round(x))); i0 = None
+            x += cell
+        rows[j] = (y, runs); j += 1; y += cell
+    out, open_ = [], {}
+    for j in sorted(rows):
+        y, runs = rows[j]; nxt = {}
+        for r in runs:
+            if r in open_: nxt[r] = open_[r]
+            else: nxt[r] = y
+        for r, ys in open_.items():
+            if r not in nxt: out.append([r[0], round(ys), r[1] - r[0], round(y - ys)])
+        open_ = nxt
+    yend = y0 + len(rows) * cell
+    for r, ys in open_.items(): out.append([r[0], round(ys), r[1] - r[0], round(yend - ys)])
+    return out
+water_play = water.intersection(PLAY).difference(piers.buffer(4))
+water_rects = rect_cover(water_play, 30)
+
+# ---- buildings: real footprints (render) + box cover (collision)
+blds = []
+for b in src['buildings']:
+    g = tx(poly(b['p']))
+    if not g.intersects(PLAY): continue
+    g = g.intersection(PLAY).difference(road_keepout)
+    if g.is_empty: continue
+    parts = [p for p in (g.geoms if hasattr(g, 'geoms') else [g]) if p.geom_type == 'Polygon' and p.area > 900]
+    for p in parts:
+        p = p.simplify(2, preserve_topology=True)
+        bx0, by0, bx1, by1 = p.bounds
+        if p.area / max(1, (bx1 - bx0) * (by1 - by0)) > 0.88: cover = [[round(bx0 + 1), round(by0 + 1), round(bx1 - bx0 - 2), round(by1 - by0 - 2)]]
+        else: cover = rect_cover(p, 10)
+        if not cover: continue
+        h = round(max(8.0, b.get('h') or 9.0) * HS)
+        blds.append({'p': rings(p, 0)[0][0], 'h': h, 's': b.get('s', 'brick'), 'r': cover})
+
+# ---- trees, props, parked-car spots, labels
+inplay = lambda x, y: 0 <= x <= W and 0 <= y <= H
+trees = [[round(x), round(y)] for x, y in (txp(t[0] / 10, t[1] / 10) for t in src['trees']) if inplay(x, y) and not road_keepout.contains(Point(x, y))]
+props = []
+for p in src['props']:
+    x, y = txp(p['x'] / 10, p['y'] / 10)
+    if inplay(x, y): props.append([p['t'], round(x), round(y)])
+spots = []
+for a, b, hw, cls in edges:
+    if cls != 1: continue
+    (ax, ay), (bx, by) = nodes[a], nodes[b]; L = math.hypot(bx - ax, by - ay)
+    if L < 160: continue
+    ang = math.atan2(by - ay, bx - ax); nx, ny = -math.sin(ang), math.cos(ang)
+    t = 70
+    while t < L - 70:
+        side = R.choice((-1, 1)); off = hw - 16
+        spots.append([round(ax + (bx - ax) * t / L + nx * off * side), round(ay + (by - ay) * t / L + ny * off * side), round(ang + (0 if side > 0 else math.pi), 3)])
+        t += 75 + R.random() * 60
+R.shuffle(spots); spots = spots[:260]
+labels = []
+for p in src['pois']:
+    x, y = txp(p['x'] / 10, p['y'] / 10)
+    if inplay(x, y) and p.get('n'): labels.append({'x': round(x), 'y': round(y), 'n': p['n'], 'k': p.get('k', '')})
+streets = []
+for s in src['streets']:
+    x, y = txp(s['x'] / 10, s['y'] / 10)
+    if inplay(x, y): streets.append({'x': round(x), 'y': round(y), 'n': s['n'], 'a': round(s.get('a', 0) + math.radians(ROT), 3)})
+
+# spawn: on the sidewalk of East Broadway by L Street
+bx, by = txp(2441, 1580)
+best = min(range(len(nodes)), key=lambda i: math.hypot(nodes[i][0] - bx, nodes[i][1] - by))
+spawn = [nodes[best][0] + 70, nodes[best][1] + 70]
+
+out = {
+    'meta': {'name': 'South Boston (slice 1)', 'W': W, 'H': H, 'scale': S, 'hscale': HS, 'rot': round(ROT, 3), 'crop_m': CROP,
+             'attribution': 'Map data (c) OpenStreetMap contributors, ODbL'},
+    'nodes': nodes, 'edges': edges, 'lines': lines,
+    'roads': rings(roads), 'walks': rings(walks), 'land': rings(land, 3), 'water': rings(water, 3),
+    'parks': [{'k': k, 'p': r} for g, k in parks for r in rings(g)], 'beaches': rings(beaches), 'piers': rings(piers), 'parking': rings(parking),
+    'waterRects': water_rects, 'buildings': blds, 'trees': trees, 'props': props, 'spots': spots, 'labels': labels, 'streets': streets, 'spawn': spawn,
+}
+json.dump(out, open(OUT, 'w'), separators=(',', ':'))
+from collections import Counter
+print(f'W x H = {W} x {H} units; nodes {len(nodes)}, edges {len(edges)}, buildings {len(blds)} '
+      f'(boxes {sum(len(b["r"]) for b in blds)}), water rects {len(water_rects)}, trees {len(trees)}, props {Counter(p[0] for p in props)}, spots {len(spots)}')
+print(f'{os.path.getsize(OUT) / 1e6:.2f} MB')

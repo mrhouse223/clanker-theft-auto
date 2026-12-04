@@ -5,7 +5,8 @@ window.Render3D = function (api) {
   const THREE = window.THREE;
   if (!THREE) return null;
   if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
-  const { G, W, H, WEAP, STORES } = api;
+  const { G, WEAP, STORES } = api;
+  let W = api.W, H = api.H;   // refreshed per zone: the real South Boston map is bigger than the grid turfs
   const mobile = !!api.mobile;
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -189,10 +190,87 @@ window.Render3D = function (api) {
     }
     uv.needsUpdate = true;
   }
+
+  // ---------------------------------------------------------------- real South Boston (data/southie-slice.json)
+  // Flat layers (land, parks, roads, sidewalks...) become merged polygon meshes; buildings are the real footprints
+  // extruded and merged per 2400-unit chunk and facade type, so thousands of houses cost ~100 draw calls.
+  function shapeList(polys) {
+    const out = [];
+    const ring = (p, r) => { p.moveTo(r[0], -r[1]); for (let i = 2; i < r.length; i += 2) p.lineTo(r[i], -r[i + 1]); p.closePath(); };
+    for (const rs of polys) { const sh = new THREE.Shape(); ring(sh, rs[0]); for (const h of rs.slice(1)) { const hp = new THREE.Path(); ring(hp, h); sh.holes.push(hp); } out.push(sh); }
+    return out;
+  }
+  function flatLayer(polys, color, y, k, extra) {
+    if (!polys.length) return null;
+    const geo = track(new THREE.ShapeGeometry(shapeList(polys)));
+    geo.rotateX(-Math.PI / 2);
+    const mat = track(new THREE.MeshLambertMaterial(Object.assign({ color, polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k * 4 }, extra || {})));
+    const m = new THREE.Mesh(geo, mat); m.position.y = y; m.receiveShadow = true; zone.add(m); return m;
+  }
+  function buildReal(D, th) {
+    // harbour under everything, land and ground cover on top
+    const sea = new THREE.Mesh(track(new THREE.PlaneGeometry(W * 8, H * 12)), track(new THREE.MeshPhongMaterial({ color: th.water, shininess: 90, specular: 0x8899aa })));
+    sea.rotation.x = -Math.PI / 2; sea.position.set(W / 2, -2, H / 2); zone.add(sea); waterMesh.push(sea);
+    flatLayer(D.land, '#4e5157', 0, 0);
+    flatLayer(D.parks.map((p) => p.p), th.grass, 0.2, 1);
+    flatLayer(D.beaches, '#d8c48f', 0.2, 1);
+    flatLayer(D.parking, '#3a3c40', 0.3, 2);
+    flatLayer(D.walks, '#8d9097', 0.5, 3);
+    flatLayer(D.roads, th.road, 0.4, 4);
+    const pier = flatLayer(D.piers, '#8a6a48', 5, 5); if (pier) pier.castShadow = true;
+    // painted centre lines on the main roads
+    const lp = [];
+    for (const L of D.lines) for (let i = 0; i + 3 < L.length; i += 2) {
+      const ax = L[i], ay = L[i + 1], bx = L[i + 2], by = L[i + 3], len = Math.hypot(bx - ax, by - ay); if (len < 1) continue;
+      for (const o of [-3, 3]) { const nx = -(by - ay) / len * o, ny = (bx - ax) / len * o, hx = -(by - ay) / len * 1.2, hy = (bx - ax) / len * 1.2;
+        const p = [[ax + nx - hx, ay + ny - hy], [bx + nx - hx, by + ny - hy], [bx + nx + hx, by + ny + hy], [ax + nx + hx, ay + ny + hy]];
+        for (const q of [0, 1, 2, 0, 2, 3]) lp.push(p[q][0], 0.6, p[q][1]); }
+    }
+    if (lp.length) { const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, track(new THREE.MeshBasicMaterial({ color: th.line, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 }))); zone.add(m); }
+    // buildings
+    const CH = 2400, acc = new Map(), col = new THREE.Color();
+    const BRICK = ['#9a4a35', '#8a3f2e', '#a85a40', '#7d4a3a', '#b26b4a', '#6f5a52'];
+    const bucket = (key) => { let b = acc.get(key); if (!b) { b = { p: [], n: [], u: [], c: [] }; acc.set(key, b); } return b; };
+    for (const b of D.buildings) {
+      const r = b.p; let cx = 0, cy = 0; for (let i = 0; i < r.length; i += 2) { cx += r[i]; cy += r[i + 1]; } cx /= r.length / 2; cy /= r.length / 2;
+      const seed = ((r[0] * 7 + r[1] * 13) % 1000 + 1000) % 1000 / 1000, h = b.h;
+      const facade = b.s === 'tower' ? 'glass' : b.s === 'warehouse' ? 'plain' : (b.s === 'triple' || b.s === 'small') ? 'triple' : 'brick';
+      const wall = facade === 'triple' ? SIDING[Math.floor(seed * SIDING.length)] : facade === 'brick' ? BRICK[Math.floor(seed * 6)] : facade === 'glass' ? '#7fa6c4' : '#8f8a80';
+      const roofC = facade === 'triple' ? '#4a4a4e' : facade === 'glass' ? '#3d4f5e' : '#3f3a38';
+      const geo = new THREE.ExtrudeGeometry(shapeList([[r]]), { depth: h, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv, chunk = Math.floor(cx / CH) + ',' + Math.floor(cy / CH);
+      for (const gr of geo.groups) {
+        const side = gr.materialIndex === 1, B = bucket(chunk + '|' + (side ? facade : 'roof'));
+        col.set(side ? wall : roofC);
+        for (let i = gr.start; i < gr.start + gr.count; i++) {
+          B.p.push(pos.getX(i), pos.getY(i), pos.getZ(i)); B.n.push(nor.getX(i), nor.getY(i), nor.getZ(i));
+          B.u.push(side ? uv.getX(i) / 256 : 0, side ? uv.getY(i) / 192 : 0); B.c.push(col.r, col.g, col.b);
+        }
+      }
+      geo.dispose();
+    }
+    const maps = { triple: clapTex, brick: brickTex, glass: winTex, plain: winTex };
+    const mats = {};
+    for (const f of Object.keys(maps)) { mats[f] = track(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, map: maps[f], emissive: '#ffcf7a', emissiveMap: winLit, emissiveIntensity: 0 })); bldgMats.push(mats[f]); }
+    mats.roof = track(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true }));
+    for (const [key, B] of acc) {
+      const g = track(new THREE.BufferGeometry());
+      g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mats[key.split('|')[1]]); m.castShadow = true; m.receiveShadow = true; zone.add(m);
+    }
+    // place names (parks, memorials, Castle Island)
+    for (const l of G.world.labels) if (l.real) { const sp = textSprite(l.text, { font: '"Pirata One", serif', color: '#ffffff', size: 22 }); sp.position.set(l.x, 70, l.y); zone.add(sp); zoneRes.push(sp.material.map, sp.material); }
+  }
   function buildZone() {
     clearZone();
     const w = G.world, z = G.zone, th = z.theme;
+    if (api.dims) ({ W, H } = api.dims());
     zone = new THREE.Group(); scene.add(zone);
+    if (w.real) buildReal(w.real, th);
+    else {
     // ground
     const gsize = mobile ? 2048 : 3072;
     const gcan = api.bakeGround(gsize);
@@ -208,8 +286,10 @@ window.Render3D = function (api) {
       const m = new THREE.Mesh(track(new THREE.PlaneGeometry(r.w, r.h)), track(new THREE.MeshPhongMaterial({ color: th.water, transparent: true, opacity: 0.55, shininess: 90, specular: 0x8899aa })));
       m.rotation.x = -Math.PI / 2; m.position.set(r.x + r.w / 2, 1.5, r.y + r.h / 2); zone.add(m); waterMesh.push(m);
     }
+    }
     // buildings
     for (const s of w.solids) {
+      if (s.real) continue;   // drawn by buildReal
       const h3 = heightOf(s), cx = s.x + s.w / 2, cz = s.y + s.h / 2;
       if (s.lighthouse) {
         const t = new THREE.Mesh(track(new THREE.CylinderGeometry(s.w * 0.38, s.w * 0.5, h3, 16)), lam('#ffffff', { map: stripeTex }));
@@ -293,8 +373,8 @@ window.Render3D = function (api) {
       const sp = new THREE.Mesh(GEO.cyl, lam('#bfc5cb')); sp.scale.set(5, 34, 5); sp.position.set(f.x, 17, f.y); zone.add(sp);
     }
     // street lamps
-    if (w.city) {
-      const pts = w.nodes.filter((n) => n.links.length).map((n) => [n.x + 54, n.y + 54]);
+    if (w.city || w.real) {
+      const pts = w.real ? w.lamps : w.nodes.filter((n) => n.links.length).map((n) => [n.x + 54, n.y + 54]);
       lampPos = pts;
       const poles = new THREE.InstancedMesh(track(new THREE.CylinderGeometry(1.6, 2.2, 120, 6)), lam('#1b1d20'), pts.length);
       lampBulbs = new THREE.InstancedMesh(track(new THREE.SphereGeometry(3.2, 8, 6)), track(new THREE.MeshLambertMaterial({ color: '#777', emissive: '#ffd38a', emissiveIntensity: 0 })), pts.length);
@@ -305,7 +385,7 @@ window.Render3D = function (api) {
     }
     // harbor: piers with boats, buoys and gulls along an east/north waterfront
     birds.length = 0;
-    if (z.water && z.water.side) {
+    if (z.water && z.water.side && !w.real) {
       const east = z.water.side === 'east', edge = z.water.at;
       const pierMat = lam('#8a6a48'), pileMat = lam('#4a3a2c');
       for (let k = 1; k <= 5; k++) {
@@ -1059,7 +1139,7 @@ window.Render3D = function (api) {
     const at = ptsG.geometry.attributes; let i = 0;
     const put = (x, h, z, size, r, g, b, a) => { if (i >= MAXP || a <= 0.01) return; at.position.array[i * 3] = x; at.position.array[i * 3 + 1] = h; at.position.array[i * 3 + 2] = z; at.rgba.array[i * 4] = r; at.rgba.array[i * 4 + 1] = g; at.rgba.array[i * 4 + 2] = b; at.rgba.array[i * 4 + 3] = a; at.size.array[i] = size; i++; };
     const near2 = 1300 * 1300;
-    if (n > 0.15 && G.world.city) for (const [x, z] of lampPos) { if ((x - tx) ** 2 + (z - ty) ** 2 > near2) continue; put(x, 122, z, 60, 1, 0.82, 0.5, n * 0.55); put(x, 122, z, 22, 1, 0.95, 0.8, n * 0.9); }
+    if (n > 0.15 && (G.world.city || G.world.real)) for (const [x, z] of lampPos) { if ((x - tx) ** 2 + (z - ty) ** 2 > near2) continue; put(x, 122, z, 60, 1, 0.82, 0.5, n * 0.55); put(x, 122, z, 22, 1, 0.95, 0.8, n * 0.9); }
     for (const p of neonPos) { if ((p.x - tx) ** 2 + (p.z - ty) ** 2 > near2) continue; const pulse = 0.85 + Math.sin(G.time * 5 + p.x) * 0.15; put(p.x, p.y, p.z, 150, p.color.r, p.color.g, p.color.b, (0.12 + n * 0.5) * pulse); put(p.x, p.y, p.z, 60, 1, 1, 1, (0.05 + n * 0.25) * pulse); }
     for (const c of G.cars) {
       if (c.dead || (c.x - tx) ** 2 + (c.y - ty) ** 2 > near2) continue;
