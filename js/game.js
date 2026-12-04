@@ -293,7 +293,7 @@ function rayWalls(x0, y0, x1, y1) {
   return best;
 }
 function freeAt(x, y, r) {
-  const rm = G.inside && x > W ? G.inside : null;
+  const rm = x > W ? ((G.world.interiors || []).map((d) => d.room).find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) || G.inside) : null;
   if (rm ? (x < rm.x + r || y < rm.y + r || x > rm.x + rm.w - r || y > rm.y + rm.h - r) : (x < r || y < r || x > W - r || y > H - r)) return false;
   for (const o of queryGrid(x - r, y - r, x + r, y + r)) {
     if (o.c) { if (dist(x, y, o.x, o.y) < r + o.r) return false; }
@@ -351,7 +351,8 @@ function buildWorldReal(z, D) {
     // L Street Tavern: small, wood-paneled, bar along the right wall, TVs, a couple of tables, Derek's table in the back.
     const rx = W + 5200, ry = 1600, RW = 440, RH = 300, T = 16;
     const room = { x: rx, y: ry, w: RW, h: RH, ceil: 200 };
-    const t = w.tavern = { door: { x: D.tavern.x, y: D.tavern.y, a: D.tavern.a }, room, inDoor: { x: rx + 80, y: ry + RH - 40 }, solids: [] };
+    const t = w.tavern = { kind: 'tavern', title: 'L Street Tavern', safe: true, door: { x: D.tavern.x, y: D.tavern.y, a: D.tavern.a }, room, inDoor: { x: rx + 80, y: ry + RH - 40 }, solids: [] };
+    (w.interiors = w.interiors || []).push(t);
     const add = (x, y, ww, hh, kind) => { const o = { x, y, w: ww, h: hh, hgt: 10, color: '#5a3a22', solid: true, ac: [], real: true, tav: kind }; w.solids.push(o); t.solids.push(o); return o; };
     add(rx - T, ry - T, RW + 2 * T, T, 'wall'); add(rx - T, ry + RH, RW + 2 * T, T, 'wall'); add(rx - T, ry, T, RH, 'wall'); add(rx + RW, ry, T, RH, 'wall');
     t.bar = add(rx + RW - 110, ry + 30, 34, 200, 'bar');                 // the bar counter, bartender behind it
@@ -368,6 +369,16 @@ function buildWorldReal(z, D) {
     const gx = h.x - Math.sin(h.a) * 140, gy = h.y + Math.cos(h.a) * 140;
     w.solids.push({ x: gx - 16, y: gy - 16, w: 32, h: 32, hgt: 10, color: '#eef1f5', solid: true, ac: [], real: true });
     w.hq.booth = { x: gx, y: gy };
+    // the hall inside: old Edison turbine housings, a robot assembly line, crates for cover; Big Sully waits in the back
+    const rx = W + 5200, ry = 3000, RW = 900, RH = 600, T = 20;
+    const hin = w.hqIn = { kind: 'hq', title: 'Boston Dynamics HQ', door: { x: h.x, y: h.y, a: h.a }, room: { x: rx, y: ry, w: RW, h: RH, ceil: 380, camD: 190 }, inDoor: { x: rx + RW / 2, y: ry + RH - 45 }, solids: [], crates: [] };
+    const addS = (x, y, ww, hh, kind) => { const o = { x, y, w: ww, h: hh, hgt: 10, color: '#eef1f5', solid: true, ac: [], real: true, tav: kind }; w.solids.push(o); hin.solids.push(o); return o; };
+    addS(rx - T, ry - T, RW + 2 * T, T, 'wall'); addS(rx - T, ry + RH, RW + 2 * T, T, 'wall'); addS(rx - T, ry, T, RH, 'wall'); addS(rx + RW, ry, T, RH, 'wall');
+    hin.turbines = [addS(rx + 70, ry + 110, 230, 90, 'turbine'), addS(rx + 70, ry + 340, 230, 90, 'turbine')];
+    hin.line = addS(rx + 450, ry + 170, 56, 270, 'line');
+    for (const [cx2, cy2] of [[620, 470], [720, 300], [340, 480], [640, 130], [790, 470], [360, 250]]) hin.crates.push(addS(rx + cx2 - 24, ry + cy2 - 24, 48, 48, 'crate'));
+    hin.bossSpot = { x: rx + RW / 2 + 150, y: ry + 90 };
+    (w.interiors = w.interiors || []).push(hin);
   } else {
     const far = D.nodes.reduce((b, n) => (n[0] > b[0] && n[1] < H * 0.6 ? n : b), [0, 0]);
     w.hq = { x: far[0] - 200, y: far[1] + 40, rect: { x: far[0] - 260, y: far[1] - 20, w: 120, h: 120 } };
@@ -871,7 +882,7 @@ function randomRoadPoint(sidewalk) {
   const off = sidewalk ? (Math.random() < 0.5 ? -1 : 1) * (hw + 10) : rand(-hw + 14, hw - 14);
   return { x: lerp(a.x, b.x, t) + nx * off, y: lerp(a.y, b.y, t) + ny * off, e, t };
 }
-function center() { return G.attract || !G.player ? G.cam : G.inside && G.world.tavern ? G.world.tavern.door : G.player; }
+function center() { return G.attract || !G.player ? G.cam : G.inside && G.insideDef ? G.insideDef.door : G.player; }
 function viewHalf() { return { hw: SW / 2 / G.cam.zoom, hh: SH / 2 / G.cam.zoom }; }
 function offscreen(x, y, pad = 60) { if (R3) return !R3.inView(x, y, pad); const { hw, hh } = viewHalf(); return Math.abs(x - G.cam.x) > hw + pad || Math.abs(y - G.cam.y) > hh + pad; }
 function findSpawn(minD, maxD, sidewalk, r = 16) {
@@ -923,7 +934,15 @@ function spawnTraffic(near) {
 }
 function spawnBoss() {
   G.bossSpawned = true;
-  const z = G.zone, hq = G.world.hq;
+  const z = G.zone, hq = G.world.hq, hin = G.world.hqIn;
+  if (hin) {   // real map: Big Sully and his crew wait inside the HQ hall
+    const s0 = hin.bossSpot, b = new Robot(s0.x, s0.y, z.id, { kind: 'boss', hp: z.boss.hp, weapon: z.boss.weapon, speed: 115, scale: 1.5, name: z.boss.name, paint: z.gang.color });
+    b.lines = z.lines; b.alert = 0; b.inside = hin.room; b.angle = Math.PI / 2; G.robots.push(b); G.boss = b;
+    const rm = hin.room, spots = [[0.25, 0.25], [0.75, 0.2], [0.3, 0.75], [0.7, 0.62], [0.88, 0.3], [0.55, 0.5]];
+    for (const [fx, fy] of spots) { const q = openSpotNear(rm.x + rm.w * fx, rm.y + rm.h * fy, 18), x = q.x, y = q.y; if (!freeAt(x, y, 18)) continue; const r = spawnGangMember(z.id, x, y); r.inside = rm; r.homeX = x; r.homeY = y; r.hqGuard = true; r.alert = 0; }
+    banner(z.boss.name.toUpperCase(), 'is holed up inside the ' + z.gang.name + ' HQ on East First. Go in.');
+    SFX.siren(0.6); return;
+  }
   const b = new Robot(hq.x, hq.y, z.id, { kind: 'boss', hp: z.boss.hp, weapon: z.boss.weapon, speed: 115, scale: 1.5, name: z.boss.name, paint: z.gang.color });
   b.lines = z.lines; b.alert = 0; G.robots.push(b); G.boss = b;
   for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; const x = hq.x + Math.cos(a) * 80, y = hq.y + Math.sin(a) * 80; if (freeAt(x, y, 16)) spawnGangMember(z.id, x, y); }
@@ -2145,7 +2164,7 @@ function objectiveTarget() {
   const mt = missionTarget(); if (mt) return mt;
   if (G.war) { let best = null, bd = 1e9; for (const m of G.war.members) { const d = dist(m.x, m.y, G.player.x, G.player.y); if (d < bd) { bd = d; best = m; } } if (best) return { x: best.x, y: best.y, color: '#ff4d4d' }; const c = blockCenter(G.war.block); return { x: c.x, y: c.y, color: '#ff4d4d' }; }
   if (G.attack) { const c = blockCenter(G.attack.block); return { x: c.x, y: c.y, color: '#ffb000' }; }
-  if (G.boss && !G.boss.dead) return { x: G.boss.x, y: G.boss.y, color: '#ffd700' };
+  if (G.boss && !G.boss.dead) return G.boss.inside && !G.inside && G.world.hqIn ? { x: G.world.hqIn.door.x, y: G.world.hqIn.door.y, color: '#ffd700' } : { x: G.boss.x, y: G.boss.y, color: '#ffd700' };
   if (G.bounty && !G.bounty.robot.dead) return { x: G.bounty.robot.x, y: G.bounty.robot.y, color: '#ffb000' };
   if (G.liberated) return null;
   let best = null, bd = Infinity;
@@ -2177,7 +2196,7 @@ function updateStreet() {
   el.classList.toggle('hidden', !on); if (!on) return;
   if (G.time - streetCache.t < 0.3) return; streetCache.t = G.time;
   const b = !G.inside && turfOn() ? blockAt(P.x, P.y) : -1, own = b >= 0 ? (G.turf[b] === 'cd' ? 'cd' : G.turf[b] ? 'bd' : '') : '';
-  const t = (G.inside ? 'Inside L Street Tavern' : streetAt(P.x, P.y)) + (own === 'cd' ? ' · your turf' : own === 'bd' ? ' · Boston Dynamics turf' : '');
+  const t = (G.inside ? 'Inside ' + (G.insideDef ? G.insideDef.title : 'L Street Tavern') : streetAt(P.x, P.y)) + (own === 'cd' ? ' · your turf' : own === 'bd' ? ' · Boston Dynamics turf' : '');
   if (t !== streetCache.text) { streetCache.text = t; el.textContent = t; el.dataset.turf = own; }
 }
 function buildMinimapReal(w) {
@@ -2208,7 +2227,7 @@ function renderMinimap() {
   const cw = mini.clientWidth, ch = mini.clientHeight; if (!cw) return;
   if (mini.width !== cw * DPR) { mini.width = cw * DPR; mini.height = ch * DPR; }
   mctx.setTransform(DPR, 0, 0, DPR, 0, 0); mctx.clearRect(0, 0, cw, ch);
-  const mp = G.inside && G.world.tavern ? G.world.tavern.door : G.player;
+  const mp = G.inside && G.insideDef ? G.insideDef.door : G.player;
   if (R3 && G.player) { const s0 = cw / W, z0 = W / 1500; mctx.fillStyle = '#111'; mctx.fillRect(0, 0, cw, ch); mctx.translate(cw / 2, ch / 2); mctx.rotate(-G.cam.yaw - Math.PI / 2); mctx.scale(z0, z0); mctx.translate(-mp.x * s0, -mp.y * s0); }
   { // draw only the part of the map around the player (scaling the whole big map every frame is very slow)
     const s0 = cw / W, kb = G.miniBase.width / W, c0 = R3 && G.player ? mp : { x: W / 2, y: H / 2 }, Rr = R3 && G.player ? 1150 : Math.max(W, H);
@@ -2280,7 +2299,7 @@ function updateHUD() {
   setStyle('bounty', 'display', bo ? 'block' : 'none');
   if (bo) setText('bounty', `★ BOUNTY · ${G.bounty.name} · ${fmtCash(G.bounty.reward)} · ${Math.max(0, Math.ceil(G.bounty.timeLeft))}s`);
   const ps = place && !G.inCar ? placeName(place) : '';
-  if (hudCache.shop !== ps) { hudCache.shop = ps; $('tb-shop').classList.toggle('hidden', !ps); $('tb-shop').textContent = ps ? (place && place.kind === 'mission' ? 'TALK TO LUCLANKA' : place && place.kind === 'leave' ? 'LEAVE THE TAVERN' : 'ENTER ' + ps.replace(/^the /, '').toUpperCase()) : ''; }
+  if (hudCache.shop !== ps) { hudCache.shop = ps; $('tb-shop').classList.toggle('hidden', !ps); $('tb-shop').textContent = ps ? (place && place.kind === 'mission' ? 'TALK TO LUCLANKA' : place && place.kind === 'leave' ? ps.toUpperCase() : 'ENTER ' + ps.replace(/^the /, '').toUpperCase()) : ''; }
   setStyle('tb-dash', 'opacity', G.dashCD > 0 && !G.inCar ? '0.45' : '1');
   setText('tb-dash', G.inCar ? 'HOP' : 'DASH'); setText('tb-homie', G.inCar ? 'RADIO' : 'CREW');
   const B = G.buffs, ic = [];
@@ -2363,7 +2382,7 @@ function setupZone(idx, attract) {
       }
     }
   }
-  G.respect = save.respect || 0; initTurf(); if (!attract && turfOn() && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; G.storyQ = []; G.dialog = null; G.afterStory = []; hide('story'); document.body.classList.remove('story-open'); G.derek = null; G.derekBar = null; G.inside = null; if (!attract) { spawnGF(); if (G.zone.id === 'southie') { spawnDerek(); spawnTavernNPCs(); southieOpening(); } }
+  G.respect = save.respect || 0; initTurf(); if (!attract && turfOn() && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; G.storyQ = []; G.dialog = null; G.afterStory = []; hide('story'); document.body.classList.remove('story-open'); G.derek = null; G.derekBar = null; G.inside = null; G.insideDef = null; if (!attract) { spawnGF(); if (G.zone.id === 'southie') { spawnDerek(); spawnTavernNPCs(); southieOpening(); } }
   if (!attract && turfOn()) { const dep = blockAt(d.x, d.y), owned = []; G.turf.forEach((t, b) => { if (t === 'cd' && b !== dep) owned.push(b); }); for (let i = 0; i < Math.min(4, owned.length); i++) { const p = freePointInBlock(pick(owned)); if (p) spawnCD(p.x, p.y); } }
   if (!attract) placeBolts();
   if (!attract && G.world.hq && G.world.hq.real && !G.liberated) {
@@ -2505,9 +2524,10 @@ function inRect(x, y, r) { return x > r.x && x < r.x + r.w && y > r.y && y < r.y
 function depotHere() { const P = G.player; return !!(P && !P.dead && !G.attract && inRect(P.x, P.y, G.world.depot.rect)); }
 function placeHere() {
   const P = G.player; if (!P || P.dead || G.attract || G.inCar) return null;
-  const tv = G.world.tavern;
-  if (tv && !G.inside && dist(P.x, P.y, tv.door.x, tv.door.y) < 55) return { kind: 'tavern', name: 'L Street Tavern' };
-  if (tv && G.inside && dist(P.x, P.y, tv.inDoor.x, tv.inDoor.y) < 50) return { kind: 'leave', name: 'Leave the Tavern' };
+  for (const def of G.world.interiors || []) {
+    if (!G.inside && dist(P.x, P.y, def.door.x, def.door.y) < (def.kind === 'hq' ? 75 : 55)) return { kind: 'enter', def, name: def.title };
+    if (G.inside === def.room && dist(P.x, P.y, def.inDoor.x, def.inDoor.y) < 55) return { kind: 'leave', name: def.kind === 'hq' ? 'Leave the HQ' : 'Leave the Tavern' };
+  }
   if (depotHere()) return { kind: 'depot' };
   for (const s of G.world.stores) if (inRect(P.x, P.y, s.rect)) return s;
   if (missionAvailable() && (dist(P.x, P.y, G.gf.x, G.gf.y) < 95 || (G.tyler && !G.tyler.dead && dist(P.x, P.y, G.tyler.x, G.tyler.y) < 95))) return { kind: 'mission' };
@@ -2809,8 +2829,8 @@ function storeItems(kind) {
 const STORE_TITLES = { mission: ['Luclanka', 'Babe. Babe. Babe. Listen.'], depot: ['Repair Depot', 'Gear, guns and chassis upgrades'], packie: ['The Packie', 'Beer, liquor, smokes, scratchers'], dispo: ['The Dispensary', 'Licensed for robots since 2026'], club: ['Club Chrome', 'The finest dancing bots in New England'] };
 function openStore() {
   const pl = placeHere(); if (!pl || G.paused) return;
-  if (pl.kind === 'tavern') return enterTavern();
-  if (pl.kind === 'leave') return leaveTavern();
+  if (pl.kind === 'enter') return enterRoom(pl.def);
+  if (pl.kind === 'leave') return leaveRoom();
   G.store = pl.kind; G.storeName = pl.name || null; G.paused = true; input.mouse.down = false; if (document.pointerLockElement) document.exitPointerLock();
   buildStore(); show('screen-shop');
   if (pl.kind === 'club' && pl.dancers) say(pick(pl.dancers), pick(DANCER_LINES), 2.5);
@@ -3215,19 +3235,23 @@ function southieOpening() {
   writeSave();
 }
 // --- L Street Tavern: press B / A at the door on East 8th to go in; Luclanka, Tyler and your homies follow you.
+// Interiors (L Street Tavern, Boston Dynamics HQ): rooms built off the east edge of the map. G.inside is the room rect,
+// G.insideDef the interior; the rest of the world keeps running as if you're standing at its door.
 function tavernCrew() { return [G.gf, G.tyler, ...(G.homies || []).filter((h) => h.follow)].filter((r) => r && !r.dead); }
-function enterTavern() {
-  const tv = G.world.tavern, P = G.player; if (!tv || G.inside) return;
-  G.inside = tv.room; P.inside = tv.room; P.x = tv.inDoor.x; P.y = tv.inDoor.y - 20; P.vx = P.vy = 0;
-  tavernCrew().forEach((r, i) => { r.inside = tv.room; r.riding = false; r.goal = null; r.x = P.x + 40 + i * 26; r.y = P.y - 10; r.vx = r.vy = 0; });
-  for (const dr of G.drones) dr.leave = true; G.heat = 0;   // lay low: the cops don't follow you into the Tavern
+function enterRoom(def) {
+  const P = G.player; if (!def || G.inside) return;
+  if (def.kind === 'hq' && !G.bossSpawned && !G.liberated) { toast(`The ${G.zone.gang.name} HQ is locked down. Take half of Southie and ${G.zone.boss.name} will show himself.`); SFX.click(); return; }
+  G.inside = def.room; G.insideDef = def; P.inside = def.room; P.x = def.inDoor.x; P.y = def.inDoor.y - 20; P.vx = P.vy = 0;
+  tavernCrew().forEach((r, i) => { r.inside = def.room; r.riding = false; r.goal = null; r.x = P.x + 40 + i * 26; r.y = P.y - 10; r.vx = r.vy = 0; });
   G.cam.yaw = -Math.PI / 2; G.cam.pitch = 0.18; SFX.click();
-  if (P.sayT <= 0) say(P, pick(['Two Narragansetts. One for the kid. Juice box for the kid.', 'Smells like 1997 in here.', 'Where is Derek?']), 2.6);
+  if (def.safe) { for (const dr of G.drones) dr.leave = true; G.heat = 0; }   // lay low: the cops don't follow you into the Tavern
+  if (def.kind === 'tavern' && P.sayT <= 0) say(P, pick(['Two Narragansetts. One for the kid. Juice box for the kid.', 'Smells like 1997 in here.', 'Where is Derek?']), 2.6);
+  if (def.kind === 'hq' && G.boss && !G.boss.dead) { announce(G.zone.boss.name.toUpperCase(), '#ffd700'); say(G.boss, pick(['Welcome to the factory, red clanker.', 'You walked in here? Bold.', 'Boston Dynamics builds. You break. Not today.']), 3.5); for (const r of G.robots) if (!r.dead && r.inside === def.room && r.kind !== 'civ') { r.alert = 10; r.target = P; } }
 }
-function leaveTavern() {
-  const tv = G.world.tavern, P = G.player; if (!tv || !G.inside) return;
-  G.inside = null; const dx = Math.cos(tv.door.a), dy = Math.sin(tv.door.a);
-  P.inside = null; P.x = tv.door.x + dx * 30; P.y = tv.door.y + dy * 30; P.vx = P.vy = 0; G.cam.yaw = tv.door.a;
+function leaveRoom() {
+  const def = G.insideDef, P = G.player; if (!def || !G.inside) return;
+  G.inside = null; G.insideDef = null; const dx = Math.cos(def.door.a), dy = Math.sin(def.door.a);
+  P.inside = null; P.x = def.door.x + dx * 30; P.y = def.door.y + dy * 30; P.vx = P.vy = 0; G.cam.yaw = def.door.a;
   tavernCrew().forEach((r, i) => { r.inside = null; r.x = P.x + (i - 1) * 30; r.y = P.y + dy * 25; collideWorld(r, r.rad); });
   SFX.click();
 }
@@ -3242,7 +3266,7 @@ function spawnTavernNPCs() {
 function aiStatic(r, dt) {
   const d = dist(r.x, r.y, r.homeX, r.homeY); if (d > 4) { r.x += (r.homeX - r.x) * Math.min(1, dt * 4); r.y += (r.homeY - r.y) * Math.min(1, dt * 4); }
   r.vx = r.vy = 0; r.chatT -= dt; const P = G.player;
-  if (r.chatT <= 0 && r.sayT <= 0 && G.inside && P && dist(P.x, P.y, r.x, r.y) < 260) { r.chatT = rand(10, 18); say(r, pick(TAVERN_LINES[r.statik] || TAVERN_LINES.regular), 2.8); }
+  if (r.chatT <= 0 && r.sayT <= 0 && G.inside && G.inside === r.inside && P && dist(P.x, P.y, r.x, r.y) < 260) { r.chatT = rand(10, 18); say(r, pick(TAVERN_LINES[r.statik] || TAVERN_LINES.regular), 2.8); }
 }
 // --- Derek Lane: 38, South Boston influencer, always at the bar with a drink. He launches $TYLER with you.
 const DEREK_LINES = {
@@ -3697,7 +3721,7 @@ function missionObjective() {
   if (m.type === 'shower') { const left = m.items.filter((i) => !i.done); return left.length ? `BABY SHOWER · pick up ${left.map((i) => i.name.toLowerCase()).join(', ')} · ${t}s` : `BABY SHOWER · get to the party · ${t}s`; }
   if (m.type === 'brunch') return m.phase === 'go' ? `BRUNCH · take her to brunch · ${fmtCash(m.price)} · ${t}s` : m.phase === 'eat' ? `BRUNCH · ${Math.ceil(Math.max(0, 12 - m.wait))}s of mimosas · ${t}s` : `PHOTO OP · ${m.spot.name} · stand still with her · ${t}s`;
   if (m.type === 'rent') { const sp = m.shills.find((v) => !v.done), T = RENT_TITLE;
-    const tvn = G.world.tavern, inT = !!G.inside;
+    const tvn = G.world.tavern, inT = !!G.inside && G.insideDef === tvn;
     const O = { derek: tvn ? (inT ? [1, 'Meet Derek Lane in the back', 'He\'s at the back table with a drink, like always. Bring Tyler over and stand with Derek for 4 seconds.'] : [1, 'Launch $TYLER with Derek Lane at L Street Tavern', `Corner of L Street and East 8th. Press ${input.touchMode ? 'ENTER' : PAD.on ? 'A' : 'B'} at the door to go in.`])
         : [1, `Launch $TYLER with Derek Lane at ${m.bar ? m.bar.name : 'the bar'}`, "He's at the bar with a drink, like always. Bring Tyler and stand with Derek for 4 seconds."],
       crew: [2, 'Round up your 2 homies', 'They are under the red YOUR HOMIES marker. Just walk up to them.'],
@@ -3784,13 +3808,13 @@ function territoryObjective() {
   if (G.attack) return `DEFEND YOUR TURF · ${G.attack.members.length} attackers · ${Math.ceil(G.attack.t)}s`;
   if (G.liberated && isSouthie()) return 'Southie is yours. Back Bay is coming soon.';
   if (G.liberated) return G.zi < ZONES.length - 1 ? (save.unlocked > G.zi + 1 ? `Turf liberated! Open the MAP to roll into ${ZONES[G.zi + 1].name}` : 'Turf liberated!') : 'All of New England is yours. Free roam, clanker.';
-  if (G.bossSpawned) return `Take down ${z.boss.name} at the ${z.gang.name} HQ`;
+  if (G.bossSpawned) return G.world.hqIn && !G.inside ? `Go inside the ${z.gang.name} HQ on East First and take down ${z.boss.name}` : `Take down ${z.boss.name} at the ${z.gang.name} HQ`;
   if (turfOn()) { const tc = turfCounts(); return `Take over ${z.short}: ${tc.owned}/${turfNeeded()} blocks · scrap 3 ${z.gang.name} on a block to start a war`; }
   return `Scrap ${z.kills - G.kills} more ${z.gang.name}`;
 }
 
 // ---------------------------------------------------------------- 3D helpers
-function headPos(r, off) { return R3 ? worldToScreen(r.x, r.y, 80 * r.scale + off) : worldToScreen(r.x, r.y - r.rad - 14 - off); }
+function headPos(r, off) { const p = R3 ? worldToScreen(r.x, r.y, 80 * r.scale + off) : worldToScreen(r.x, r.y - r.rad - 14 - off); if (!r.riding && (r.inside || null) !== (G.inside || null)) p.vis = false; return p; }   // no labels or speech through the walls of another room
 function bakeGround(size) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const saved = ctx; ctx = c.getContext('2d'); ctx.setTransform(size / W, 0, 0, size / H, 0, 0);

@@ -337,6 +337,41 @@ window.Render3D = function (api) {
         const rail = new THREE.Mesh(GEO.box, steel); rail.scale.set(2, 2, 34); rail.rotation.y = -hq.a; rail.position.set(fxq + px * k * 17, 36, fzq + pz * k * 17); zone.add(rail);
       }
     }
+    // Boston Dynamics HQ hall (off the map; through the door on East First). Big Sully's arena.
+    const hin = G.world.hqIn;
+    if (hin) {
+      const rm = hin.room, cx = rm.x + rm.w / 2, cz = rm.y + rm.h / 2, CEIL = rm.ceil;
+      const box = (mat, x, y, z, sx, sy, sz, shadow) => { const m = new THREE.Mesh(GEO.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = !!shadow && !mobile; m.receiveShadow = true; zone.add(m); return m; };
+      const white = lam('#eef1f5'), steel = lam('#8d96a0'), dark = lam('#2a2e33'), yellow = lam('#e3b51f'), green = lam('#4f5b57');
+      box(lam('#c9ced4'), cx, 0.6, cz, rm.w, 1.2, rm.h);                                                   // polished concrete
+      for (const fz of [rm.y + 60, rm.y + rm.h - 60]) box(yellow, cx, 1.4, fz, rm.w - 80, 0.6, 5);         // safety lines
+      for (const fx of [rm.x + 40, rm.x + rm.w - 40]) box(yellow, fx, 1.4, cz, 5, 0.6, rm.h - 80);
+      box(dark, cx, CEIL + 5, cz, rm.w + 50, 10, rm.h + 50);                                                // roof
+      for (let k = 1; k < 6; k++) box(steel, rm.x + (rm.w / 6) * k, CEIL - 12, cz, 10, 20, rm.h);            // roof trusses
+      for (const o of hin.solids) if (o.tav === 'wall') { const wx = o.x + o.w / 2, wz = o.y + o.h / 2; box(steel, wx, 40, wz, o.w, 80, o.h); box(white, wx, 80 + (CEIL - 80) / 2, wz, o.w, CEIL - 80, o.h); }
+      for (const t of hin.turbines) {                                                                         // the plant's old turbines, still here
+        const tx2 = t.x + t.w / 2, tz2 = t.y + t.h / 2;
+        const body = new THREE.Mesh(track(new THREE.CylinderGeometry(t.h / 2, t.h / 2, t.w, 20)), green); body.rotation.z = Math.PI / 2; body.position.set(tx2, t.h / 2 + 4, tz2); body.castShadow = !mobile; zone.add(body);
+        for (const e of [-1, 1]) { const ring = new THREE.Mesh(track(new THREE.CylinderGeometry(t.h / 2 + 6, t.h / 2 + 6, 10, 20)), lam('#8a6a3a')); ring.rotation.z = Math.PI / 2; ring.position.set(tx2 + e * (t.w / 2 - 12), t.h / 2 + 4, tz2); zone.add(ring); }
+        box(dark, tx2, 6, tz2, t.w + 20, 12, t.h + 20);
+      }
+      const L0 = hin.line;                                                                                    // robot assembly line
+      box(dark, L0.x + L0.w / 2, 22, L0.y + L0.h / 2, L0.w, 44, L0.h, true); box(lam('#3a3f45'), L0.x + L0.w / 2, 46, L0.y + L0.h / 2, L0.w - 8, 4, L0.h);
+      for (let k = 0; k < 5; k++) {
+        const ry2 = L0.y + 30 + k * (L0.h - 60) / 4, rx2 = L0.x + L0.w / 2;
+        box(white, rx2, 66, ry2, 20, 36, 14, true); const hd = new THREE.Mesh(GEO.sphere, white); hd.scale.set(9, 10, 9); hd.position.set(rx2, 92, ry2); zone.add(hd);
+        const arm = new THREE.Mesh(GEO.cyl, steel); arm.scale.set(3, 70, 3); arm.position.set(L0.x + L0.w + 26, 70, ry2); arm.rotation.z = 0.6; zone.add(arm);
+        box(lam('#ffb000', { emissive: '#ffb000', emissiveIntensity: 0.8 }), L0.x + L0.w + 10, 102, ry2, 5, 5, 5);
+      }
+      for (const c of hin.crates) { box(lam('#b08a5a'), c.x + c.w / 2, c.w / 2, c.y + c.h / 2, c.w, c.w, c.h, true); box(lam('#2a2e33'), c.x + c.w / 2, c.w / 2, c.y + c.h + 0.6, c.w * 0.6, 8, 1); }
+      box(steel, cx, 200, rm.y + 34, rm.w - 60, 5, 50);                                                       // catwalk along the back wall
+      box(steel, cx, 222, rm.y + 58, rm.w - 60, 3, 2);
+      const sgn = textSprite('BOSTON DYNAMICS', { font: 'Anton, Impact, sans-serif', color: '#ffffff', glow: '#9fd4ff', size: 40 }); sgn.position.set(cx, 290, rm.y + 18); zone.add(sgn); zoneRes.push(sgn.material.map, sgn.material);
+      const ex2 = textSprite('EXIT', { font: 'Rubik, sans-serif', color: '#ff4040', glow: '#ff2020', size: 16 }); ex2.position.set(hin.inDoor.x, 170, rm.y + rm.h - 12); zone.add(ex2); zoneRes.push(ex2.material.map, ex2.material);
+      box(dark, hin.inDoor.x, 50, rm.y + rm.h - 2, 80, 100, 4);
+      for (const [ax, az] of [[rm.x + 30, rm.y + 30], [rm.x + rm.w - 30, rm.y + 30], [rm.x + 30, rm.y + rm.h - 30], [rm.x + rm.w - 30, rm.y + rm.h - 30]]) { const bc = new THREE.Mesh(GEO.sphere, glow('#ff2020', 2)); bc.scale.setScalar(8); bc.position.set(ax, 260, az); zone.add(bc); }
+      for (const [lx, lz] of [[cx - 280, cz], [cx, cz], [cx + 280, cz]]) { const Lp = new THREE.PointLight(0xdfe9ff, 0.9, 900, 1.2); Lp.position.set(lx, CEIL - 40, lz); zone.add(Lp); const lampM = new THREE.Mesh(GEO.cyl, glow('#ffffff', 1.4)); lampM.scale.set(16, 4, 16); lampM.position.set(lx, CEIL - 30, lz); zone.add(lampM); }
+    }
     // L Street Tavern interior (off the map; you get here through the door on East 8th)
     const tv = G.world.tavern;
     if (tv) {
@@ -1011,7 +1046,7 @@ window.Render3D = function (api) {
       if (!car && sCar < 0.02) {
         // on foot: true orbit around a shoulder pivot. The screen centre ray is exactly the aim ray.
         const ph = 58, cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), px = tx + rx * side, py = ty + ry * side;
-        let D = G.inside ? 140 : dist; if (sp < 0) D = Math.min(D, (ph - 10) / -sp);                       // looking up: slide in so the camera stays above ground
+        let D = G.inside ? (G.inside.camD || 140) : dist; if (sp < 0) D = Math.min(D, (ph - 10) / -sp);                       // looking up: slide in so the camera stays above ground
         let cx = px - fx * cp * D, cy = py - fy * cp * D;
         const t = api.rayWalls(px, py, cx, cy); let kk = 1;
         if (t < 1) kk = Math.max(0.18, t - 0.08);
