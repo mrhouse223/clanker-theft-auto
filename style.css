@@ -312,3 +312,8 @@ body.rot #toast { max-width: 86vh; }
 body.rot .logo { font-size: clamp(64px, 14vh, 150px); }
 body.rot.compact .logo { font-size: clamp(48px, 17vw, 90px); }
 body.rot .dead-title { font-size: clamp(80px, 18vh, 180px); }
+
+/* game controller: highlight the menu item the d-pad is on */
+.pad-focus { outline: 3px solid #00e6e6 !important; outline-offset: 3px; box-shadow: 0 0 0 6px rgba(0,230,230,.18) !important; }
+body.pad { cursor: none; }
+.help-cols > div:nth-child(3) { grid-column: 1 / -1; }

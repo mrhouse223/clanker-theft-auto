@@ -842,6 +842,8 @@ function liberate() {
 // ---------------------------------------------------------------- input
 const input = { keys: {}, pressed: {}, mouse: { x: 0, y: 0, down: false }, touchMode: false,
   move: { id: null, ox: 0, oy: 0, x: 0, y: 0, dx: 0, dy: 0 }, aim: { id: null, ox: 0, oy: 0, x: 0, y: 0, dx: 0, dy: 0 } };
+const PAD = { on: false, B: [], prev: [], lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, navT: 0, focus: null };   // game controller state (see pollPad)
+input.pad = PAD;
 window.addEventListener('keydown', (e) => {
   if (!input.keys[e.code]) input.pressed[e.code] = true;
   input.keys[e.code] = true;
@@ -853,7 +855,7 @@ const STICK_R = 56;
 const mouseLocked = () => document.pointerLockElement === canvas;
 let lockTriedAt = 0, lockHinted = false;
 function lockMouse() {
-  if (!R3 || !G.running || G.attract || G.paused || input.touchMode || mouseLocked() || G.lockFailed) return;
+  if (!R3 || !G.running || G.attract || G.paused || input.touchMode || (input.pad && input.pad.on) || mouseLocked() || G.lockFailed) return;
   lockTriedAt = performance.now();
   try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch (e) {} }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} }
   setTimeout(() => { if (!mouseLocked() && G.running && !G.paused && !input.touchMode && performance.now() - lockTriedAt < 1500 && !G.lockFailed) { G.lockFailed = true; toast('Mouse capture is blocked here — free-look is on: move the mouse to the screen edges to keep turning. Click to retry capture.'); } }, 900);
@@ -1016,6 +1018,7 @@ function updatePlayer(dt) {
   if (k.KeyW || k.ArrowUp) my -= 1; if (k.KeyS || k.ArrowDown) my += 1;
   if (k.KeyA || k.ArrowLeft) mx -= 1; if (k.KeyD || k.ArrowRight) mx += 1;
   if (input.move.id !== null) { mx = input.move.dx; my = input.move.dy; }
+  else if (PAD.on && (PAD.lx || PAD.ly)) { mx = PAD.lx; my = PAD.ly; }
   if (R3 && (!G.inCar || input.move.id !== null)) { const f = -my, rt = mx, cy = Math.cos(G.cam.yaw), sy = Math.sin(G.cam.yaw); mx = f * cy - rt * sy; my = f * sy + rt * cy; }
   const drunk = Math.min(1, (G.buffs.drunk || 0) / 35);
   if (drunk > 0 && (mx || my)) { mx += Math.sin(G.time * 1.7) * 0.45 * drunk; my += Math.cos(G.time * 1.3) * 0.45 * drunk; }
@@ -1034,14 +1037,14 @@ function updatePlayer(dt) {
   }
   let firing = false;
   if (R3) {
-    const wantFire = input.touchMode ? !!input.fireHeld : (input.mouse.down || (!!k.Space && !G.inCar));
+    const wantFire = input.touchMode ? !!input.fireHeld : (input.mouse.down || (!!k.Space && !G.inCar) || !!input.padFire);
     if (input.touchMode && !wantFire && mag > 0.15 && !G.inCar) P.angle += angDiff(P.angle, Math.atan2(my, mx)) * Math.min(1, dt * 12);
     else if (!G.debugNoAim) {
       const A = !input.touchMode && !G.inCar ? aimSolve() : null;
       if (A && dist(A.x, A.y, P.x, P.y) > 30) {
         G.aim = A; P.angle = Math.atan2(A.y - P.y, A.x - P.x); G.assistTarget = A.hit;
-        if (!A.hit) { const a2 = aimAssist(P.angle, 0.05), tg = G.assistTarget; if (tg) { const th = G.drones.includes(tg) ? DRONE_H : 38 * (tg.scale || 1); if (Math.abs(th - A.h) < 70) { P.angle = a2; G.aim = { x: tg.x, y: tg.y, h: th, hit: tg }; } } }   // light assist, only if you're already aiming near its height
-      } else { P.angle = aimAssist(G.cam.yaw, input.touchMode ? 0.55 : 0.07); const tg = G.assistTarget; G.aim = tg ? { x: tg.x, y: tg.y, h: G.drones.includes(tg) ? DRONE_H : 38 * (tg.scale || 1), hit: tg } : null; }
+        if (!A.hit) { const a2 = aimAssist(P.angle, PAD.on ? 0.12 : 0.05), tg = G.assistTarget; if (tg) { const th = G.drones.includes(tg) ? DRONE_H : 38 * (tg.scale || 1); if (Math.abs(th - A.h) < 70) { P.angle = a2; G.aim = { x: tg.x, y: tg.y, h: th, hit: tg }; } } }   // light assist, only if you're already aiming near its height
+      } else { P.angle = aimAssist(G.cam.yaw, input.touchMode ? 0.55 : PAD.on ? 0.14 : 0.07); const tg = G.assistTarget; G.aim = tg ? { x: tg.x, y: tg.y, h: G.drones.includes(tg) ? DRONE_H : 38 * (tg.scale || 1), hit: tg } : null; }
     }
     firing = wantFire;
   } else if (input.touchMode) {
@@ -1073,11 +1076,13 @@ function driveCar(c, dt, mx, my, mag) {
       if (Math.abs(diff) < 2.0) { thr = mag; steer = clamp(diff * 2.2, -1, 1); }
       else { thr = -mag * 0.8; steer = -clamp(angDiff(c.angle + Math.PI, desired) * 2.2, -1, 1); }
     }
+  } else if (PAD.on && (PAD.rt || PAD.lt || PAD.lx || PAD.ly)) {
+    thr = PAD.rt - PAD.lt; if (!thr && Math.abs(PAD.ly) > 0.35) thr = -PAD.ly; steer = PAD.lx;
   } else {
     if (k.KeyW || k.ArrowUp) thr += 1; if (k.KeyS || k.ArrowDown) thr -= 1;
     if (k.KeyA || k.ArrowLeft) steer -= 1; if (k.KeyD || k.ArrowRight) steer += 1;
   }
-  const hand = k.Space;
+  const hand = k.Space || (PAD.on && !!PAD.B[1]);
   const bike = c.type === 'bike', low = c.type === 'lowrider';
   if (thr > 0) c.speed += (c.speed < 0 ? 900 : bike ? 560 : low ? 380 : 420) * thr * dt;
   else if (thr < 0) c.speed += (c.speed > 0 ? -900 : -300) * -thr * dt;
@@ -1482,7 +1487,7 @@ function updateCamera(dt) {
     if (G.attract || !G.player) { cam.x = 1600 + Math.sin(G.time * 0.045) * 1000; cam.y = 1600 + Math.cos(G.time * 0.033) * 1000; }
     else {
       const P = G.player; cam.x = P.x; cam.y = P.y;
-      if (!mouseLocked() && !input.touchMode && input.mouse.inside !== false) {
+      if (!mouseLocked() && !input.touchMode && !PAD.on && input.mouse.inside !== false) {
         const ox = (input.mouse.x - SW / 2) / (SW / 2), oy = (input.mouse.y - SH / 2) / (SH / 2), dz = 0.55;
         if (Math.abs(ox) > dz) { cam.yaw += Math.sign(ox) * ((Math.abs(ox) - dz) / (1 - dz)) * 2.6 * dt; cam.lookT = G.time; }
         if (Math.abs(oy) > 0.7) cam.pitch = clamp(cam.pitch + Math.sign(oy) * ((Math.abs(oy) - 0.7) / 0.3) * 1.2 * dt, PITCH_MIN, PITCH_MAX);
@@ -2112,8 +2117,8 @@ function updateHUD() {
   if (bossOn) { setText('boss-name', G.boss.name); setStyle('boss-fill', 'width', (G.boss.hp / G.boss.maxHp) * 100 + '%'); }
   const nearCar = !G.inCar && !P.dead && nearestEnterableCar();
   const place = placeHere();
-  const unlockedHint = R3 && !input.touchMode && !mouseLocked() && !G.lockFailed ? 'CLICK TO CAPTURE THE MOUSE' : '';
-  const hint = unlockedHint ? unlockedHint : G.inCar ? (input.touchMode ? '' : 'E — bail · Click — drive-by · H — hop · Space — handbrake') : nearCar ? (input.touchMode ? '' : nearCar.driver === 'npc' ? 'E — JACK THIS RIDE' : 'E — GET IN') : place ? (input.touchMode ? '' : 'B — ' + placeName(place).toUpperCase()) : '';
+  const unlockedHint = R3 && !input.touchMode && !PAD.on && !mouseLocked() && !G.lockFailed ? 'CLICK TO CAPTURE THE MOUSE' : '';
+  const hint = unlockedHint ? unlockedHint : PAD.on ? (G.inCar ? 'A — bail · ZR/RT gas · ZL/LT brake · R/RB drive-by · B handbrake' : nearCar ? (nearCar.driver === 'npc' ? 'A — JACK THIS RIDE' : 'A — GET IN') : place ? 'A — ' + placeName(place).toUpperCase() : '') : G.inCar ? (input.touchMode ? '' : 'E — bail · Click — drive-by · H — hop · Space — handbrake') : nearCar ? (input.touchMode ? '' : nearCar.driver === 'npc' ? 'E — JACK THIS RIDE' : 'E — GET IN') : place ? (input.touchMode ? '' : 'B — ' + placeName(place).toUpperCase()) : '';
   setText('hint', hint); setStyle('hint', 'opacity', hint ? '1' : '0');
   const carBtn = $('tb-car');
   const carState = G.inCar ? 'exit' : nearCar ? 'near' : 'none';
@@ -3015,7 +3020,7 @@ function nextCine() {
   setText('st-kicker', c.kicker || (c._n > 1 ? `${G.zone ? G.zone.name.toUpperCase() : 'STORY'} · ${c._i}/${c._n}` : 'STORY'));
   $('st-title').textContent = c.title; $('st-text').textContent = c.sub;
   const last = !(G.storyQ && G.storyQ.length); $('st-next').textContent = (last ? (c.btn || "Let's go") : (c.btn || 'Next')) + ' ▶';
-  setText('st-count', input.touchMode ? 'Tap to continue' : 'Enter / Space to continue');
+  setText('st-count', input.touchMode ? 'Tap to continue' : PAD.on ? 'Press A to continue' : 'Enter / Space to continue');
   show('story'); const card = $('story').firstElementChild; card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
   if (first && document.pointerLockElement) document.exitPointerLock();
   if (c.fn) c.fn();
@@ -3518,7 +3523,7 @@ function updateMissionBox() {
   if (live) o = objParts(missionObjective());
   else if (missionAvailable() && !storyBusy()) {
     const nt = nextMissionType();
-    o = { title: 'NEXT JOB', task: (MISSION_INFO[nt] ? MISSION_INFO[nt][0] : 'Luclanka wants something'), detail: input.touchMode ? 'Walk up to Luclanka or Tyler and tap TALK.' : 'Walk up to Luclanka or Tyler and press B.', next: true };
+    o = { title: 'NEXT JOB', task: (MISSION_INFO[nt] ? MISSION_INFO[nt][0] : 'Luclanka wants something'), detail: input.touchMode ? 'Walk up to Luclanka or Tyler and tap TALK.' : PAD.on ? 'Walk up to Luclanka or Tyler and press A.' : 'Walk up to Luclanka or Tyler and press B.', next: true };
   }
   const box = $('mission-box'), on = !!o && !storyBusy() && !(P && P.dead);
   if (hudCache.mbOn !== on) { hudCache.mbOn = on; box.classList.toggle('hidden', !on); $('objective').classList.toggle('hidden', on); }
@@ -3637,11 +3642,126 @@ window.addEventListener('resize', resize);
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; G.rdt = dt;
+  try { pollPad(dt); } catch (e) { console.error(e); }
   if (G.running && !G.paused && !G.dialog) { let sdt = dt; if (G.hitStop > 0) { G.hitStop -= dt; sdt = dt * 0.12; } if (G.wheel) sdt *= 0.08; update(sdt); }
   else input.pressed = handlePausedKeys(input.pressed);
   SFX.engine(G.running && !G.paused && !!G.inCar, G.inCar ? G.inCar.speed : 0);
   if (G.running) { render(); if (!G.attract) { updateHUD(); renderMinimap(); } }
   requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- game controllers (Gamepad API: Switch Pro / Joy-Con, Xbox, PlayStation…)
+// Positions follow the standard layout: 0 bottom face, 1 right face, 2 left face, 3 top face, 4 LB/L, 5 RB/R, 6 LT/ZL, 7 RT/ZR,
+// 8 select/minus, 9 start/plus, 10 L3, 11 R3, 12–15 d-pad up/down/left/right.
+const padDz = (v, d = 0.2) => Math.abs(v) < d ? 0 : Math.sign(v) * (Math.abs(v) - d) / (1 - d);
+const padName = (id) => (String(id || '').replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)) || 'Controller';
+window.addEventListener('gamepadconnected', (e) => toast('🎮 ' + padName(e.gamepad.id) + ' connected · + / Start opens the menu'));
+window.addEventListener('gamepaddisconnected', () => { toast('🎮 Controller disconnected'); if (!padList().length) setPad(false); });
+window.addEventListener('mousemove', (e) => { if (PAD.on && Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 6) setPad(false); });
+function padList() { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((g) => g && g.connected !== false); } catch (e) { return []; } }
+function setPad(on) {
+  if (PAD.on === on) return; PAD.on = on; document.body.classList.toggle('pad', on);
+  if (on) { input.touchMode = false; setTouchUI(false); input.mouse.down = false; input.mouse.inside = false; }
+  else padFocus(null);
+}
+function padRumble(strong, weak, ms) { for (const g of padList()) { try { const a = g.vibrationActuator; if (a && a.playEffect) a.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {}); } catch (e) {} } }
+const padHidden = (id) => { const e = $(id); return !e || e.classList.contains('hidden'); };
+// Which menu the controller should drive right now (null = gameplay).
+function padUI() {
+  const acct = document.querySelector('.acct-back'); if (acct) return acct;
+  for (const id of ['screen-help', 'screen-shop', 'screen-map', 'screen-pause', 'screen-title']) if (!padHidden(id)) return $(id);
+  if (!padHidden('vice-menu')) return $('vice-menu');
+  return null;
+}
+function padFocus(el) {
+  if (PAD.focus && PAD.focus !== el) PAD.focus.classList.remove('pad-focus');
+  PAD.focus = el; if (!el) return;
+  el.classList.add('pad-focus');
+  try { el.focus({ preventScroll: true }); } catch (e) {}
+  try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+}
+function padTargets(root) {
+  return [...root.querySelectorAll('button, a[href], input, select, textarea, .zone-card')].filter((e) => {
+    if (e.disabled || e.matches('.locked, [aria-hidden=true], [tabindex="-1"]')) return false;
+    const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && getComputedStyle(e).visibility !== 'hidden';
+  });
+}
+function padMove(root, dx, dy) {
+  const list = padTargets(root); if (!list.length) return;
+  const cur = list.includes(PAD.focus) ? PAD.focus : null;
+  if (!cur) { padFocus(list.find((e) => e.matches('.zone-card.current, .zone-card:not(.locked)')) || list.find((e) => e.matches('.primary, .go')) || list[0]); return; }
+  const c = cur.getBoundingClientRect(), cx = c.x + c.width / 2, cy = c.y + c.height / 2;
+  let best = null, bs = Infinity;
+  for (const e of list) {
+    if (e === cur) continue;
+    const r = e.getBoundingClientRect(), ex = r.x + r.width / 2 - cx, ey = r.y + r.height / 2 - cy;
+    const along = ex * dx + ey * dy, across = Math.abs(ex * dy - ey * dx);
+    if (along <= 4) continue;
+    const sc = along + across * 2.5; if (sc < bs) { bs = sc; best = e; }
+  }
+  if (best) { padFocus(best); SFX.click && SFX.click(); }
+}
+function padActivate(el) {
+  SFX.init(); SFX.resume();
+  if (el.matches('input[type=checkbox], input[type=radio]')) { el.click(); return; }
+  if (el.matches('input, textarea, select')) { el.focus(); return; }
+  const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerType: 'mouse', isPrimary: true, button: 0, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 };
+  el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', o)); el.click();
+}
+const PAD_BACK = { 'screen-help': 'btn-help-close', 'screen-shop': 'btn-shop-close', 'screen-map': 'btn-map-back', 'screen-pause': 'btn-resume' };
+function pollPad(dt) {
+  const pads = padList(); if (!pads.length) { PAD.prev = []; return; }
+  const B = [], ax = [0, 0, 0, 0];
+  for (const g of pads) {
+    g.buttons.forEach((b, i) => { B[i] = B[i] || b.pressed || b.value > 0.5; });
+    for (let i = 0; i < 4; i++) { const v = g.axes[i] || 0; if (Math.abs(v) > Math.abs(ax[i])) ax[i] = v; }
+  }
+  let lt = 0, rt = 0; for (const g of pads) { lt = Math.max(lt, (g.buttons[6] && g.buttons[6].value) || 0); rt = Math.max(rt, (g.buttons[7] && g.buttons[7].value) || 0); }
+  PAD.B = B; PAD.lx = padDz(ax[0]); PAD.ly = padDz(ax[1]); PAD.rx = padDz(ax[2], 0.15); PAD.ry = padDz(ax[3], 0.15); PAD.lt = lt > 0.1 ? lt : 0; PAD.rt = rt > 0.1 ? rt : 0;
+  const was = PAD.prev, hit = (i) => B[i] && !was[i];
+  if (!PAD.on && (B.some(Boolean) || PAD.lx || PAD.ly || PAD.rx || PAD.ry)) setPad(true);
+  PAD.prev = B.slice();
+  if (!PAD.on) return;
+  // story box: A / B / + continue
+  if (G.dialog) { if (hit(0) || hit(1) || hit(9)) storyNext(); return; }
+  const ui = padUI();
+  if (ui) {
+    input.padFire = false;
+    PAD.navT -= dt;
+    let dx = (B[15] ? 1 : 0) - (B[14] ? 1 : 0), dy = (B[13] ? 1 : 0) - (B[12] ? 1 : 0);
+    if (!dx && !dy) { if (Math.abs(PAD.lx) > 0.5) dx = Math.sign(PAD.lx); else if (Math.abs(PAD.ly) > 0.5) dy = Math.sign(PAD.ly); }
+    const dpHit = hit(12) || hit(13) || hit(14) || hit(15);
+    if ((dx || dy) && (dpHit || PAD.navT <= 0)) { padMove(ui, dx, dy); PAD.navT = dpHit ? 0.38 : 0.2; }
+    else if (!dx && !dy) PAD.navT = 0;
+    if (!PAD.focus || !ui.contains(PAD.focus) || !padTargets(ui).includes(PAD.focus)) { const l = padTargets(ui); padFocus(l.find((e) => e.matches('.zone-card.current, .zone-card:not(.locked)')) || l.find((e) => e.matches('.primary, .go')) || l[0] || null); }
+    if (Math.abs(PAD.ry) > 0.2) { const sc = ui.querySelector('.help-panel, .panel, .acct') || ui; sc.scrollTop += PAD.ry * 900 * dt; }
+    if (hit(0) && PAD.focus) padActivate(PAD.focus);
+    else if (hit(1) || (hit(9) && ui.id === 'screen-pause')) {
+      if (ui.id === 'vice-menu') toggleViceMenu(false);
+      else if (PAD_BACK[ui.id]) padActivate($(PAD_BACK[ui.id]));
+      else if (ui.classList.contains('acct-back')) { const x = ui.querySelector('.x'); if (x) x.click(); }
+    }
+    return;
+  }
+  padFocus(null);
+  if (!G.running || G.attract || G.paused || !G.player) { input.padFire = false; return; }
+  // camera: right stick (squared for fine aim near the centre)
+  if (R3 && (PAD.rx || PAD.ry)) {
+    const k = G.sens || 1, cx = Math.sign(PAD.rx) * PAD.rx * PAD.rx, cy = Math.sign(PAD.ry) * PAD.ry * PAD.ry;
+    G.cam.yaw += cx * 3.1 * k * G.rdt; G.cam.pitch = clamp(G.cam.pitch + cy * 1.9 * k * G.rdt, PITCH_MIN, PITCH_MAX); G.cam.lookT = G.time;
+  }
+  input.padFire = G.inCar ? !!B[5] : PAD.rt > 0.35;
+  const pr = input.pressed;
+  if (hit(0)) { if (!G.inCar && placeHere()) pr.KeyB = true; else pr.KeyE = true; }   // A: enter a place / talk, else get in or out of a car
+  if (hit(1) && !G.inCar) pr.ShiftLeft = true;                                      // B: dash (held in a car = handbrake)
+  if (hit(2)) pr.KeyR = true;                                                         // X: recruit / radio in a car
+  if (hit(3)) pr.KeyG = true;                                                         // Y: grenade
+  if (hit(4) || hit(14)) pr.KeyQ = true;                                              // L / d-pad left: previous weapon
+  if ((hit(5) && !G.inCar) || hit(15)) cycleWeapon(1);                                // R / d-pad right: next weapon (R fires in a car)
+  if (hit(8) || hit(13)) pr.KeyM = true;                                              // minus / d-pad down: map
+  if (hit(9)) pr.Escape = true;                                                       // plus / start: pause
+  if (hit(10) || hit(11)) pr.KeyH = true;                                             // stick click: horn / hop
+  if (hit(12)) pr.KeyV = true;                                                        // d-pad up: vices
 }
 function handlePausedKeys(pr) {
   if (pr.Escape && !$('screen-shop').classList.contains('hidden')) { closeStore(); return {}; }
