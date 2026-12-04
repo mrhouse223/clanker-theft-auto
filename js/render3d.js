@@ -430,7 +430,7 @@ window.Render3D = function (api) {
       for (let k = 0; k < 10; k++) { const g = new THREE.Group(); for (const sd of [-1, 1]) { const wing = new THREE.Mesh(GEO.box, lam('#f4f4f4')); wing.scale.set(2, 0.6, 9); wing.position.z = sd * 4.5; wing.rotation.x = sd * 0.35; g.add(wing); } const cx0 = east ? edge + 60 + Math.random() * 300 : Math.random() * W, cz0 = east ? Math.random() * H : edge - 60 - Math.random() * 300; zone.add(g); birds.push({ g, cx: cx0, cz: cz0, r: 40 + Math.random() * 90, h: 120 + Math.random() * 90, ph: Math.random() * TAU, sp: 0.4 + Math.random() * 0.5 }); }
     }
     // Castle Island: Fort Independence, a granite pentagon on the park
-    const fortLabel = w.labels.find((l) => l.text === 'CASTLE ISLAND');
+    const fortLabel = !w.real && w.labels.find((l) => l.text === 'CASTLE ISLAND');   // the real map has the real fort
     if (fortLabel) {
       const fcx = fortLabel.x, fcz = fortLabel.y - 40, R0 = 95, gran = lam('#8a8f94'), dark = lam('#6b7075');
       for (let i = 0; i < 5; i++) {

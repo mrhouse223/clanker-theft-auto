@@ -38,7 +38,7 @@ The arc: grow the coin, grow it into the ERS, keep feuding with Boston Dynamics,
 
 ## Through-lines for every chapter
 
-- **Cast**: Tommy (devoted, broke-then-rich boyfriend), Luclanka (girlfriend, then business partner; follows everywhere, opinions about everything), Tyler (tiny CEO energy, mascot and public face of $TYLER and the ERS, can't be hurt, follows Tommy), the Compton Dynamics homies.
+- **Cast**: Derek Lane (38, South Boston influencer, always at the bar with a drink; launches $TYLER with Tommy in the rent mission, can't be hurt), Tommy (devoted, broke-then-rich boyfriend), Luclanka (girlfriend, then business partner; follows everywhere, opinions about everything), Tyler (tiny CEO energy, mascot and public face of $TYLER and the ERS, can't be hurt, follows Tommy), the Compton Dynamics homies.
 - **Rival**: Boston Dynamics stays the recurring antagonist in every chapter: FUD, copycat coins, crashing parties, shorting.
 - **World**: robots are tired of working and of robo taxes paid to an evil robot government. The coin and the ERS are the way out.
 - **Goal**: grow $TYLER, then grow the ERS. Each chapter should bump `coin.mcap` and `coin.holders`, add something to the ERS (backers, a shop, human hires, HQ), and end with a teaser card for the next stop.
