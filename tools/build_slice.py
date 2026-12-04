@@ -251,6 +251,37 @@ for i in corners:
     sx, sy = R.choice((-1, 1)), R.choice((-1, 1))
     dx, dy, a, street = door_for(x + sx * 150, y + sy * 150)
     places.append({'n': SPA_NAMES[k], 'k': 'packie', 'x': dx, 'y': dy, 'a': a, 'st': street}); taken.append((x, y)); k += 1
+# L Street Tavern: 658 East 8th Street, on the corner of L Street (not in OSM). The game puts Derek Lane inside.
+tavern = None
+e8 = [i for i, (a, b, hw, c, n) in enumerate(edges) if names[n] == 'East Eighth Street']
+ls_ = [i for i, (a, b, hw, c, n) in enumerate(edges) if names[n] == 'L Street']
+corner = None
+for i in e8:
+    for j in ls_:
+        sh = {edges[i][0], edges[i][1]} & {edges[j][0], edges[j][1]}
+        if sh: corner = nodes[sh.pop()]
+if corner:
+    cx_, cy_ = corner
+    cand = []
+    for bi, b in enumerate(blds):
+        P_ = Polygon([(b['p'][k], b['p'][k + 1]) for k in range(0, len(b['p']), 2)])
+        c = P_.centroid
+        if c.x > cx_ and c.y < cy_ and P_.distance(Point(cx_, cy_)) < 160: cand.append((P_.distance(Point(cx_, cy_)), bi, c))   # NE corner lot
+    if cand:
+        _, bi, c = min(cand)
+        best = None
+        for a, b, hw, cls, n in edges:   # door on East 8th, in front of the building
+            if names[n] != 'East Eighth Street': continue
+            (ax, ay), (bx2, by2) = nodes[a], nodes[b]; L2 = (bx2 - ax) ** 2 + (by2 - ay) ** 2
+            t = max(0, min(1, ((c.x - ax) * (bx2 - ax) + (c.y - ay) * (by2 - ay)) / L2)); px, py = ax + (bx2 - ax) * t, ay + (by2 - ay) * t
+            d = math.hypot(c.x - px, c.y - py)
+            if best is None or d < best[0]: best = (d, px, py, hw)
+        d, px, py, hw = best; ux, uy = (c.x - px) / d, (c.y - py) / d; off = hw + SIDEWALK - 4
+        blds[bi]['s'] = 'tavern'; blds[bi]['h'] = min(blds[bi]['h'], 150)
+        tavern = {'x': round(px + ux * off), 'y': round(py + uy * off), 'a': round(math.atan2(-uy, -ux), 3), 'corner': [round(cx_), round(cy_)]}
+        places.append({'n': 'L Street Tavern', 'k': 'tavern', 'x': tavern['x'], 'y': tavern['y'], 'a': tavern['a'], 'st': 'East Eighth Street'})
+print('tavern', tavern)
+
 # landmark buildings: the fort and anything holding a memorial get granite
 for b in blds:
     P_ = Polygon([(b['p'][i], b['p'][i + 1]) for i in range(0, len(b['p']), 2)])
@@ -268,7 +299,7 @@ out = {
     'nodes': nodes, 'edges': edges, 'lines': lines,
     'roads': rings(roads), 'walks': rings(walks), 'land': rings(land, 3), 'water': rings(water, 3),
     'parks': [{'k': k, 'p': r} for g, k in parks for r in rings(g)], 'beaches': rings(beaches), 'piers': rings(piers), 'parking': rings(parking),
-    'names': names, 'places': places, 'memorials': memorials,
+    'names': names, 'places': places, 'memorials': memorials, 'tavern': tavern,
     'waterRects': water_rects, 'buildings': blds, 'trees': trees, 'props': props, 'spots': spots, 'labels': labels, 'streets': streets, 'spawn': spawn,
 }
 json.dump(out, open(OUT, 'w'), separators=(',', ':'))

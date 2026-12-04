@@ -274,8 +274,9 @@ function collideWorld(e, r) {
       }
     }
   }
-  if (e.x < r) { e.x = r; hit = true; } if (e.x > W - r) { e.x = W - r; hit = true; }
-  if (e.y < r) { e.y = r; hit = true; } if (e.y > H - r) { e.y = H - r; hit = true; }
+  const bx0 = e.inside ? e.inside.x : 0, by0 = e.inside ? e.inside.y : 0, bx1 = e.inside ? e.inside.x + e.inside.w : W, by1 = e.inside ? e.inside.y + e.inside.h : H;
+  if (e.x < bx0 + r) { e.x = bx0 + r; hit = true; } if (e.x > bx1 - r) { e.x = bx1 - r; hit = true; }
+  if (e.y < by0 + r) { e.y = by0 + r; hit = true; } if (e.y > by1 - r) { e.y = by1 - r; hit = true; }
   return hit;
 }
 function los(x0, y0, x1, y1) {
@@ -292,7 +293,8 @@ function rayWalls(x0, y0, x1, y1) {
   return best;
 }
 function freeAt(x, y, r) {
-  if (x < r || y < r || x > W - r || y > H - r) return false;
+  const rm = G.inside && x > W ? G.inside : null;
+  if (rm ? (x < rm.x + r || y < rm.y + r || x > rm.x + rm.w - r || y > rm.y + rm.h - r) : (x < r || y < r || x > W - r || y > H - r)) return false;
   for (const o of queryGrid(x - r, y - r, x + r, y + r)) {
     if (o.c) { if (dist(x, y, o.x, o.y) < r + o.r) return false; }
     else if (x + r > o.x && x - r < o.x + o.w && y + r > o.y && y - r < o.y + o.h) return false;
@@ -345,6 +347,19 @@ function buildWorldReal(z, D) {
   }
   w.parking.push({ r: { x: -9, y: -9, w: 0, h: 0 }, spots: D.spots.map(([x, y, a]) => ({ x, y, a })) });
   const [sx, sy] = D.spawn; w.depot = { x: sx, y: sy, rect: { x: sx - 30, y: sy - 30, w: 60, h: 60 } };
+  if (D.tavern) {
+    // L Street Tavern: small, wood-paneled, bar along the right wall, TVs, a couple of tables, Derek's table in the back.
+    const rx = W + 5200, ry = 1600, RW = 440, RH = 300, T = 16;
+    const room = { x: rx, y: ry, w: RW, h: RH, ceil: 200 };
+    const t = w.tavern = { door: { x: D.tavern.x, y: D.tavern.y, a: D.tavern.a }, room, inDoor: { x: rx + 80, y: ry + RH - 40 }, solids: [] };
+    const add = (x, y, ww, hh, kind) => { const o = { x, y, w: ww, h: hh, hgt: 10, color: '#5a3a22', solid: true, ac: [], real: true, tav: kind }; w.solids.push(o); t.solids.push(o); return o; };
+    add(rx - T, ry - T, RW + 2 * T, T, 'wall'); add(rx - T, ry + RH, RW + 2 * T, T, 'wall'); add(rx - T, ry, T, RH, 'wall'); add(rx + RW, ry, T, RH, 'wall');
+    t.bar = add(rx + RW - 110, ry + 30, 34, 200, 'bar');                 // the bar counter, bartender behind it
+    t.tables = [add(rx + 40, ry + 150, 46, 46, 'table'), add(rx + 150, ry + 190, 46, 46, 'table')];
+    t.back = add(rx + 170, ry + 26, 70, 40, 'table');                     // Derek's table in the back
+    t.derekSpot = { x: rx + 205, y: ry + 84, a: -Math.PI / 2 };
+    t.stools = [0, 1, 2, 3, 4].map((i) => ({ x: rx + RW - 128, y: ry + 52 + i * 38 }));
+  }
   // Boston Dynamics hang out at City Point for now (real HQ placement comes with the missions)
   const far = D.nodes.reduce((b, n) => (n[0] > b[0] && n[1] < H * 0.6 ? n : b), [0, 0]);
   w.hq = { x: far[0] - 200, y: far[1] + 40, rect: { x: far[0] - 260, y: far[1] - 20, w: 120, h: 120 } };
@@ -740,6 +755,7 @@ function damageRobot(t, dmg, src, kx = 0, ky = 0) {
   if (t.kind === 'player' && storyBusy()) return;   // title cards: Tommy can't be hurt
   if (t.tyler) { t.flash = 0.1; if (t.sayT <= 0) say(t, pick(TY_LINES.hurt), 2); return; }   // Tyler is the mascot: untouchable
   if (t.derek) { t.flash = 0.1; if (t.sayT <= 0) say(t, pick(DEREK_LINES.hurt), 2); return; }   // so is Derek: the story needs him
+  if (t.statik) { t.flash = 0.1; if (t.sayT <= 0) say(t, pick(['Hey! Not in here.', 'Take it outside, pal.', 'I\'m calling Sully.']), 2); return; }   // Tavern regulars: no fights inside
   if (src && src.kind === 'player' && t.kind !== 'player') G.hitMarkT = 0.12;
   if (t.kind === 'player') {
     if (G.attract) return;
@@ -841,7 +857,7 @@ function randomRoadPoint(sidewalk) {
   const off = sidewalk ? (Math.random() < 0.5 ? -1 : 1) * (hw + 10) : rand(-hw + 14, hw - 14);
   return { x: lerp(a.x, b.x, t) + nx * off, y: lerp(a.y, b.y, t) + ny * off, e, t };
 }
-function center() { return G.attract || !G.player ? G.cam : G.player; }
+function center() { return G.attract || !G.player ? G.cam : G.inside && G.world.tavern ? G.world.tavern.door : G.player; }
 function viewHalf() { return { hw: SW / 2 / G.cam.zoom, hh: SH / 2 / G.cam.zoom }; }
 function offscreen(x, y, pad = 60) { if (R3) return !R3.inView(x, y, pad); const { hw, hh } = viewHalf(); return Math.abs(x - G.cam.x) > hw + pad || Math.abs(y - G.cam.y) > hh + pad; }
 function findSpawn(minD, maxD, sidewalk, r = 16) {
@@ -1030,7 +1046,7 @@ function update(dt) {
   if (!G.attract && P && !P.dead) updatePlayer(dt);
   for (const r of G.robots) {
     if (r.dead || r.kind === 'player' || r.riding) continue;
-    if (r.gf) aiGF(r, dt); else if (r.tyler) aiTyler(r, dt); else if (r.derek) aiDerek(r, dt); else if (r.kind === 'civ') aiCiv(r, dt); else aiGang(r, dt);
+    if (r.gf) aiGF(r, dt); else if (r.tyler) aiTyler(r, dt); else if (r.derek) aiDerek(r, dt); else if (r.statik) aiStatic(r, dt); else if (r.kind === 'civ') aiCiv(r, dt); else aiGang(r, dt);
   }
   moveRobots(dt);
   updateCars(dt);
@@ -1505,7 +1521,7 @@ function spawner(dt) {
     const d = dist(r.x, r.y, c.x, c.y);
     if (r.team === 'police') { if (!heatStars() && d > 700 && offscreen(r.x, r.y)) r.dead = true; continue; }
     if (r.bounty) continue;
-    if (r.kind === 'civ') { if (!r.derek && d > 1500 && offscreen(r.x, r.y)) { r.dead = true; continue; } if (!r.derek) civs++; }
+    if (r.kind === 'civ') { if (!r.derek && !r.statik && d > 1500 && offscreen(r.x, r.y)) { r.dead = true; continue; } if (!r.derek && !r.statik) civs++; }
     else if (r.cd) { if (!r.follow && !r.riding && !r.rentCrew && d > 1800 && offscreen(r.x, r.y)) { r.dead = true; continue; } cdN++; }
     else if (r.kind === 'gang') {
       if (r.war || r.attack !== undefined || r.hit) continue;
@@ -2146,7 +2162,7 @@ function updateStreet() {
   const P = G.player, on = !!(G.world && G.world.real && P && !G.attract);
   el.classList.toggle('hidden', !on); if (!on) return;
   if (G.time - streetCache.t < 0.3) return; streetCache.t = G.time;
-  const t = streetAt(P.x, P.y); if (t !== streetCache.text) { streetCache.text = t; el.textContent = t; }
+  const t = G.inside ? 'Inside L Street Tavern' : streetAt(P.x, P.y); if (t !== streetCache.text) { streetCache.text = t; el.textContent = t; }
 }
 function buildMinimapReal(w) {
   const D = w.real, k = 0.12, th = G.zone.theme;
@@ -2176,9 +2192,10 @@ function renderMinimap() {
   const cw = mini.clientWidth, ch = mini.clientHeight; if (!cw) return;
   if (mini.width !== cw * DPR) { mini.width = cw * DPR; mini.height = ch * DPR; }
   mctx.setTransform(DPR, 0, 0, DPR, 0, 0); mctx.clearRect(0, 0, cw, ch);
-  if (R3 && G.player) { const s0 = cw / W, z0 = W / 1500; mctx.fillStyle = '#111'; mctx.fillRect(0, 0, cw, ch); mctx.translate(cw / 2, ch / 2); mctx.rotate(-G.cam.yaw - Math.PI / 2); mctx.scale(z0, z0); mctx.translate(-G.player.x * s0, -G.player.y * s0); }
+  const mp = G.inside && G.world.tavern ? G.world.tavern.door : G.player;
+  if (R3 && G.player) { const s0 = cw / W, z0 = W / 1500; mctx.fillStyle = '#111'; mctx.fillRect(0, 0, cw, ch); mctx.translate(cw / 2, ch / 2); mctx.rotate(-G.cam.yaw - Math.PI / 2); mctx.scale(z0, z0); mctx.translate(-mp.x * s0, -mp.y * s0); }
   { // draw only the part of the map around the player (scaling the whole big map every frame is very slow)
-    const s0 = cw / W, kb = G.miniBase.width / W, c0 = R3 && G.player ? G.player : { x: W / 2, y: H / 2 }, Rr = R3 && G.player ? 1150 : Math.max(W, H);
+    const s0 = cw / W, kb = G.miniBase.width / W, c0 = R3 && G.player ? mp : { x: W / 2, y: H / 2 }, Rr = R3 && G.player ? 1150 : Math.max(W, H);
     const x0 = clamp(c0.x - Rr, 0, W), y0 = clamp(c0.y - Rr, 0, H), x1 = clamp(c0.x + Rr, 0, W), y1 = clamp(c0.y + Rr, 0, H);
     if (x1 > x0 && y1 > y0) mctx.drawImage(G.miniBase, x0 * kb, y0 * kb, (x1 - x0) * kb, (y1 - y0) * kb, x0 * s0, y0 * s0, (x1 - x0) * s0, (y1 - y0) * s0);
   }
@@ -2246,7 +2263,7 @@ function updateHUD() {
   setStyle('bounty', 'display', bo ? 'block' : 'none');
   if (bo) setText('bounty', `★ BOUNTY · ${G.bounty.name} · ${fmtCash(G.bounty.reward)} · ${Math.max(0, Math.ceil(G.bounty.timeLeft))}s`);
   const ps = place && !G.inCar ? placeName(place) : '';
-  if (hudCache.shop !== ps) { hudCache.shop = ps; $('tb-shop').classList.toggle('hidden', !ps); $('tb-shop').textContent = ps ? (place && place.kind === 'mission' ? 'TALK TO LUCLANKA' : 'ENTER ' + ps.replace(/^the /, '').toUpperCase()) : ''; }
+  if (hudCache.shop !== ps) { hudCache.shop = ps; $('tb-shop').classList.toggle('hidden', !ps); $('tb-shop').textContent = ps ? (place && place.kind === 'mission' ? 'TALK TO LUCLANKA' : place && place.kind === 'leave' ? 'LEAVE THE TAVERN' : 'ENTER ' + ps.replace(/^the /, '').toUpperCase()) : ''; }
   setStyle('tb-dash', 'opacity', G.dashCD > 0 && !G.inCar ? '0.45' : '1');
   setText('tb-dash', G.inCar ? 'HOP' : 'DASH'); setText('tb-homie', G.inCar ? 'RADIO' : 'CREW');
   const B = G.buffs, ic = [];
@@ -2329,7 +2346,7 @@ function setupZone(idx, attract) {
       }
     }
   }
-  G.respect = save.respect || 0; initTurf(); if (!attract && G.world.city && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; G.storyQ = []; G.dialog = null; G.afterStory = []; hide('story'); document.body.classList.remove('story-open'); G.derek = null; G.derekBar = null; if (!attract) { spawnGF(); if (G.zone.id === 'southie') { spawnDerek(); southieOpening(); } }
+  G.respect = save.respect || 0; initTurf(); if (!attract && G.world.city && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; G.storyQ = []; G.dialog = null; G.afterStory = []; hide('story'); document.body.classList.remove('story-open'); G.derek = null; G.derekBar = null; G.inside = null; if (!attract) { spawnGF(); if (G.zone.id === 'southie') { spawnDerek(); spawnTavernNPCs(); southieOpening(); } }
   if (!attract && G.world.city) { const dep = blockAt(d.x, d.y), owned = []; G.turf.forEach((t, b) => { if (t === 'cd' && b !== dep) owned.push(b); }); for (let i = 0; i < Math.min(4, owned.length); i++) { const p = freePointInBlock(pick(owned)); if (p) spawnCD(p.x, p.y); } }
   if (!attract) placeBolts();
   for (const st of G.world.stores) if (st.stages) st.dancers = st.stages.map(([x, y], i) => { const d = new Robot(x, y, 'civ', { kind: 'civ', paint: ['#ff4fd8', '#b35cff', '#e8b923'][i % 3] }); d.ph = i * 2.1; return d; });
@@ -2466,6 +2483,9 @@ function inRect(x, y, r) { return x > r.x && x < r.x + r.w && y > r.y && y < r.y
 function depotHere() { const P = G.player; return !!(P && !P.dead && !G.attract && inRect(P.x, P.y, G.world.depot.rect)); }
 function placeHere() {
   const P = G.player; if (!P || P.dead || G.attract || G.inCar) return null;
+  const tv = G.world.tavern;
+  if (tv && !G.inside && dist(P.x, P.y, tv.door.x, tv.door.y) < 55) return { kind: 'tavern', name: 'L Street Tavern' };
+  if (tv && G.inside && dist(P.x, P.y, tv.inDoor.x, tv.inDoor.y) < 50) return { kind: 'leave', name: 'Leave the Tavern' };
   if (depotHere()) return { kind: 'depot' };
   for (const s of G.world.stores) if (inRect(P.x, P.y, s.rect)) return s;
   if (missionAvailable() && (dist(P.x, P.y, G.gf.x, G.gf.y) < 95 || (G.tyler && !G.tyler.dead && dist(P.x, P.y, G.tyler.x, G.tyler.y) < 95))) return { kind: 'mission' };
@@ -2767,6 +2787,8 @@ function storeItems(kind) {
 const STORE_TITLES = { mission: ['Luclanka', 'Babe. Babe. Babe. Listen.'], depot: ['Repair Depot', 'Gear, guns and chassis upgrades'], packie: ['The Packie', 'Beer, liquor, smokes, scratchers'], dispo: ['The Dispensary', 'Licensed for robots since 2026'], club: ['Club Chrome', 'The finest dancing bots in New England'] };
 function openStore() {
   const pl = placeHere(); if (!pl || G.paused) return;
+  if (pl.kind === 'tavern') return enterTavern();
+  if (pl.kind === 'leave') return leaveTavern();
   G.store = pl.kind; G.storeName = pl.name || null; G.paused = true; input.mouse.down = false; if (document.pointerLockElement) document.exitPointerLock();
   buildStore(); show('screen-shop');
   if (pl.kind === 'club' && pl.dancers) say(pick(pl.dancers), pick(DANCER_LINES), 2.5);
@@ -2844,7 +2866,7 @@ function drawLighting() { // 2D-fallback lighting only
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lightC, 0, 0, canvas.width, canvas.height); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 function drawWeather() {
-  if (G.weather === 'clear' || !G.wx.length) return;
+  if (G.weather === 'clear' || !G.wx.length || G.inside) return;   // dry inside the Tavern
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const t = G.time, yaw = G.cam.yaw || 0, cx = R3 ? yaw * 600 : G.cam.x * G.cam.zoom, cy = R3 ? 0 : G.cam.y * G.cam.zoom;
   if (G.weather === 'rain') {
@@ -3156,6 +3178,36 @@ function southieOpening() {
   startMission('rent');   // its briefing queues right after the opening, so 'Let\'s go' drops you straight into it
   writeSave();
 }
+// --- L Street Tavern: press B / A at the door on East 8th to go in; Luclanka, Tyler and your homies follow you.
+function tavernCrew() { return [G.gf, G.tyler, ...(G.homies || []).filter((h) => h.follow)].filter((r) => r && !r.dead); }
+function enterTavern() {
+  const tv = G.world.tavern, P = G.player; if (!tv || G.inside) return;
+  G.inside = tv.room; P.inside = tv.room; P.x = tv.inDoor.x; P.y = tv.inDoor.y - 20; P.vx = P.vy = 0;
+  tavernCrew().forEach((r, i) => { r.inside = tv.room; r.riding = false; r.goal = null; r.x = P.x + 40 + i * 26; r.y = P.y - 10; r.vx = r.vy = 0; });
+  for (const dr of G.drones) dr.leave = true; G.heat = 0;   // lay low: the cops don't follow you into the Tavern
+  G.cam.yaw = -Math.PI / 2; G.cam.pitch = 0.18; SFX.click();
+  if (P.sayT <= 0) say(P, pick(['Two Narragansetts. One for the kid. Juice box for the kid.', 'Smells like 1997 in here.', 'Where is Derek?']), 2.6);
+}
+function leaveTavern() {
+  const tv = G.world.tavern, P = G.player; if (!tv || !G.inside) return;
+  G.inside = null; const dx = Math.cos(tv.door.a), dy = Math.sin(tv.door.a);
+  P.inside = null; P.x = tv.door.x + dx * 30; P.y = tv.door.y + dy * 30; P.vx = P.vy = 0; G.cam.yaw = tv.door.a;
+  tavernCrew().forEach((r, i) => { r.inside = null; r.x = P.x + (i - 1) * 30; r.y = P.y + dy * 25; collideWorld(r, r.rad); });
+  SFX.click();
+}
+const TAVERN_LINES = { bartender: ['What can I get ya?', 'Cash only, pal.', 'Derek\'s in the back. Where else.', 'Don\'t touch the TV remote.', 'Game\'s on at 7.'],
+  regular: ['Wicked pissah game last night.', 'Sox gonna blow it again.', 'You\'re in my seat. Kidding. Sort of.', 'I been coming here since before you were assembled.', 'Who brought a kid?'] };
+function spawnTavernNPCs() {
+  const tv = G.world.tavern; if (!tv) return;
+  const mk = (x, y, a, paint, kind, name) => { const r = new Robot(x, y, 'civ', { kind: 'civ', hp: 100, speed: 0, paint, name }); r.statik = kind; r.homeX = x; r.homeY = y; r.angle = a; r.chatT = rand(3, 12); r.inside = tv.room; G.robots.push(r); return r; };
+  const rm = tv.room; mk(rm.x + rm.w - 50, rm.y + 130, Math.PI, '#e8e2d4', 'bartender');
+  mk(tv.stools[1].x, tv.stools[1].y, 0, '#6b7c8f', 'regular'); mk(tv.stools[3].x, tv.stools[3].y, 0, '#8f6b4a', 'regular'); mk(rm.x + 63, rm.y + 128, Math.PI / 2, '#4a6b5a', 'regular');
+}
+function aiStatic(r, dt) {
+  const d = dist(r.x, r.y, r.homeX, r.homeY); if (d > 4) { r.x += (r.homeX - r.x) * Math.min(1, dt * 4); r.y += (r.homeY - r.y) * Math.min(1, dt * 4); }
+  r.vx = r.vy = 0; r.chatT -= dt; const P = G.player;
+  if (r.chatT <= 0 && r.sayT <= 0 && G.inside && P && dist(P.x, P.y, r.x, r.y) < 260) { r.chatT = rand(10, 18); say(r, pick(TAVERN_LINES[r.statik] || TAVERN_LINES.regular), 2.8); }
+}
 // --- Derek Lane: 38, South Boston influencer, always at the bar with a drink. He launches $TYLER with you.
 const DEREK_LINES = {
   idle: ['Hold on, I\'m live.', 'Smash that follow, kid.', '*sip* Motor-oil IPA. Wicked smooth.', 'This stool is my office.', '38 and still the most famous bot on L Street.',
@@ -3166,14 +3218,15 @@ const DEREK_LINES = {
 };
 function spawnDerek() {
   if (G.derek && !G.derek.dead) return G.derek; const w = G.world, d = w.depot; let spot = null;
-  if (w.real && w.places) {   // the real bar closest to where you start
+  if (w.tavern) { const ds = w.tavern.derekSpot; spot = { x: ds.x, y: ds.y, a: ds.a, name: 'L STREET TAVERN', inside: w.tavern.room }; }
+  else if (w.real && w.places) {   // the real bar closest to where you start
     let bd = 1e9; for (const p of w.places) if (p.k === 'bar') { const dd = dist(p.x, p.y, d.x, d.y); if (dd < bd) { bd = dd; spot = { x: p.x - Math.cos(p.a) * 6, y: p.y - Math.sin(p.a) * 6, a: p.a, name: p.n.toUpperCase() }; } }
   }
   if (!spot) { const v = pickVenue(300, 700, 'THE BAR', '#5fe0ff'); if (v) spot = { x: v.x, y: v.y, a: -Math.PI / 2, name: 'THE BAR' }; }
   if (!spot) return null;
-  const s2 = openSpotNear(spot.x, spot.y, 16);
+  const s2 = spot.inside ? { x: spot.x, y: spot.y } : openSpotNear(spot.x, spot.y, 16);
   const r = new Robot(s2.x, s2.y, 'civ', { kind: 'civ', hp: 100, speed: 0, name: 'Derek Lane', paint: '#1f8a4c' });
-  r.derek = true; r.homeX = s2.x; r.homeY = s2.y; r.angle = spot.a; r.chatT = rand(4, 9); G.robots.push(r); G.derek = r; G.derekBar = { x: s2.x, y: s2.y, name: spot.name };
+  r.derek = true; r.inside = spot.inside || null; r.homeX = s2.x; r.homeY = s2.y; r.angle = spot.a; r.chatT = rand(4, 9); G.robots.push(r); G.derek = r; G.derekBar = { x: s2.x, y: s2.y, name: spot.name };
   return r;
 }
 function aiDerek(r, dt) {
@@ -3459,7 +3512,7 @@ function startMission(type) {
   }
   G.mission = m; if (type !== 'rent') cineSeq([{ kicker: STORY[type] ? `${COIN} STORY · SOUTH BOSTON` : 'NEW ERRAND', title: m.title, sub: m.line, btn: 'Start' }]); SFX.setMood(G.zi, 1); SFX.fanfare();
   if (STORY[type]) { if (G.tyler) say(G.tyler, pick(TY_LINES.mission), 3); } else say(g, pick(GF_LINES[{ openhouse: 'house' }[type] || type]), 3.2);
-  if (type === 'rent') { cineSeq([{ kicker: 'MISSION 1 · SOUTH BOSTON', title: RENT_TITLE, sub: "You spent your last dollar on Tyler, and Luclanka's Clankmo is at -$412 CTA dollars, so the rent goes to her roommate Madaclank. Objective: launch a memecoin with Derek Lane, the Southie influencer who never leaves the bar. Tyler is the face. Follow the mission box at the top.", btn: "Let's go" }]); afterStory(() => announce('RENT IS DUE', '#ff5fb8')); }
+  if (type === 'rent') { cineSeq([{ kicker: 'MISSION 1 · SOUTH BOSTON', title: RENT_TITLE, sub: "You spent your last dollar on Tyler, and Luclanka's Clankmo is at -$412 CTA dollars, so the rent goes to her roommate Madaclank. Objective: launch a memecoin with Derek Lane, the Southie influencer who never leaves L Street Tavern. Tyler is the face. Follow the mission box at the top.", btn: "Let's go" }]); afterStory(() => announce('RENT IS DUE', '#ff5fb8')); }
 }
 function passMission() {
   const m = G.mission; m.done = true; G.cash += m.reward || 0; addRespect(m.resp); save.missionsDone = (save.missionsDone || 0) + 1; G.missionCD = 25;
@@ -3563,10 +3616,10 @@ function updateMission(dt) {
     if (m.phase === 'derek') {
       const dk = G.derek;
       if (dk && dist(P.x, P.y, m.bar.x, m.bar.y) < 90 && !G.inCar) {
-        if (!m.metDerek) { m.metDerek = true; cineSeq([{ kicker: 'MEET', title: 'DEREK LANE', sub: "38. South Boston influencer. 41K followers, most of them bots, which is fine, he's a bot too. Never seen without a drink. He's at this bar every day, and he'll post anything for a round.", btn: "Let's launch", fn: () => say(dk, 'Tommy! Is that the kid? That face is a COIN.', 4) }]); }
+        if (!m.metDerek) { m.metDerek = true; cineSeq([{ kicker: 'MEET', title: 'DEREK LANE', sub: "38. South Boston influencer. 41K followers, most of them bots, which is fine, he's a bot too. Never seen without a drink. He holds court at the back table of L Street Tavern every day, and he'll post anything for a round.", btn: "Let's launch", fn: () => say(dk, 'Tommy! Is that the kid? That face is a COIN.', 4) }]); }
         else if (!withTyler()) nagGF(m, dt, 'Bring Tyler. Derek wants him in the post.');
         else { m.wait += dt; if (Math.random() < dt * 10) addP({ t: 'text', x: m.bar.x + rand(-40, 40), y: m.bar.y + rand(-20, 20), vx: 0, vy: -40, life: 1, max: 1, text: pick(['🚀', 'LFG', '🍺', '$TYLER', '📸', '👔']), color: '#5fe0ff' });
-          if (m.wait >= 4) { m.phase = 'crew'; m.wait = 0; m.mcap = 4200; save.coin = { mcap: 4200, holders: 12 }; announce('$TYLER LAUNCHED', '#5fe0ff'); SFX.fanfare(); say(dk, pick(DEREK_LINES.launch), 3.5); say(G.tyler, 'I am on the blockchain now.', 3); toast('Derek posted it. $TYLER is live. Round up your 2 homies to shill it.'); } }
+          if (m.wait >= 4) { m.phase = 'crew'; m.wait = 0; m.mcap = 4200; save.coin = { mcap: 4200, holders: 12 }; announce('$TYLER LAUNCHED', '#5fe0ff'); SFX.fanfare(); say(dk, pick(DEREK_LINES.launch), 3.5); say(G.tyler, 'I am on the blockchain now.', 3); toast(G.inside ? 'Derek posted it. $TYLER is live. Head back outside and round up your 2 homies to shill it.' : 'Derek posted it. $TYLER is live. Round up your 2 homies to shill it.'); } }
       } else m.wait = Math.max(0, m.wait - dt);
     } else if (m.phase === 'crew') {
       if (!alive.length) return failMission('Your homies got scrapped before the launch.');
@@ -3608,14 +3661,16 @@ function missionObjective() {
   if (m.type === 'shower') { const left = m.items.filter((i) => !i.done); return left.length ? `BABY SHOWER · pick up ${left.map((i) => i.name.toLowerCase()).join(', ')} · ${t}s` : `BABY SHOWER · get to the party · ${t}s`; }
   if (m.type === 'brunch') return m.phase === 'go' ? `BRUNCH · take her to brunch · ${fmtCash(m.price)} · ${t}s` : m.phase === 'eat' ? `BRUNCH · ${Math.ceil(Math.max(0, 12 - m.wait))}s of mimosas · ${t}s` : `PHOTO OP · ${m.spot.name} · stand still with her · ${t}s`;
   if (m.type === 'rent') { const sp = m.shills.find((v) => !v.done), T = RENT_TITLE;
-    const O = { derek: [1, `Launch $TYLER with Derek Lane at ${m.bar ? m.bar.name : 'the bar'}`, "He's at the bar with a drink, like always. Bring Tyler and stand with Derek for 4 seconds."],
+    const tvn = G.world.tavern, inT = !!G.inside;
+    const O = { derek: tvn ? (inT ? [1, 'Meet Derek Lane in the back', 'He\'s at the back table with a drink, like always. Bring Tyler over and stand with Derek for 4 seconds.'] : [1, 'Launch $TYLER with Derek Lane at L Street Tavern', `Corner of L Street and East 8th. Press ${input.touchMode ? 'ENTER' : PAD.on ? 'A' : 'B'} at the door to go in.`])
+        : [1, `Launch $TYLER with Derek Lane at ${m.bar ? m.bar.name : 'the bar'}`, "He's at the bar with a drink, like always. Bring Tyler and stand with Derek for 4 seconds."],
       crew: [2, 'Round up your 2 homies', 'They are under the red YOUR HOMIES marker. Just walk up to them.'],
       shill: [3, `Shill $TYLER at ${sp ? sp.name : 'the next spot'}`, `Walk into the ring with your crew. $TYLER is at ${fmtBig(m.mcap)}. Boston Dynamics will try to dump on it.`],
       cashout: [4, `Cash out ${fmtCash(m.bag)} at THE EXCHANGE`, 'Sell just enough for rent. The crew holds the rest.'],
       pay: [5, 'Clankmo $1000 to Madaclank', "Stand next to Luclanka so she sees you send her roommate the rent."] }[m.phase];
     return { title: T, step: [O[0], 5], task: O[1], detail: O[2] }; }
   if (m.type === 'rent') { const sp = m.shills.find((v) => !v.done), cap = ' · $TYLER ' + fmtBig(m.mcap);
-    return "PAY LUCLANKA'S RENT ($1000) · " + ({ derek: `1/5 launch $TYLER with Derek Lane at ${m.bar ? m.bar.name.toLowerCase() : 'the bar'}`, crew: '2/5 round up your homies', shill: `3/5 shill it: ${sp ? sp.name : ''}` + cap, cashout: `4/5 cash out ${fmtCash(m.bag)} at the exchange`, pay: '5/5 Clankmo $1000 to Madaclank, her roommate (stand with Luclanka)' })[m.phase]; }
+    return "PAY LUCLANKA'S RENT ($1000) · " + ({ derek: G.world.tavern ? (G.inside ? '1/5 meet Derek Lane in the back' : '1/5 launch $TYLER with Derek Lane at L Street Tavern') : `1/5 launch $TYLER with Derek Lane at ${m.bar ? m.bar.name.toLowerCase() : 'the bar'}`, crew: '2/5 round up your homies', shill: `3/5 shill it: ${sp ? sp.name : ''}` + cap, cashout: `4/5 cash out ${fmtCash(m.bag)} at the exchange`, pay: '5/5 Clankmo $1000 to Madaclank, her roommate (stand with Luclanka)' })[m.phase]; }
   if (STORY[m.type]) return STORY[m.type].objective(m);
   if (m.type === 'ex') return `THE EX · scrap ${m.target.name} · ${t}s`;
   return null;
@@ -3628,7 +3683,7 @@ function missionTarget() {
   if (m.type === 'openhouse') return m.phase === 'tour' ? pt(m.rooms.find((r) => !r.done)) : pt(m.venue);
   if (m.type === 'shower') { const left = m.items.filter((i) => !i.done); if (!left.length) return pt(m.party); let best = null, bd = 1e9; for (const it of left) { const d = dist(it.x, it.y, G.player.x, G.player.y); if (d < bd) { bd = d; best = it; } } return pt(best); }
   if (m.type === 'brunch') return m.phase === 'photo' ? pt(m.spot) : pt(m.venue);
-  if (m.type === 'rent') { if (m.phase === 'crew') { const h = m.crew.find((x) => !x.dead && !x.follow); return h ? { x: h.x, y: h.y, color: '#c81922' } : null; } if (m.phase === 'derek') return pt(m.bar); if (m.phase === 'shill') return pt(m.shills.find((v) => !v.done)); if (m.phase === 'cashout') return pt(m.exchange); return G.gf.riding ? null : { x: G.gf.x, y: G.gf.y, color: GF_PAINT }; }
+  if (m.type === 'rent') { if (m.phase === 'crew') { const h = m.crew.find((x) => !x.dead && !x.follow); return h ? { x: h.x, y: h.y, color: '#c81922' } : null; } if (m.phase === 'derek') return G.world.tavern && !G.inside ? { x: G.world.tavern.door.x, y: G.world.tavern.door.y, color: '#3ddc84' } : pt(m.bar); if (m.phase === 'shill') return pt(m.shills.find((v) => !v.done)); if (m.phase === 'cashout') return pt(m.exchange); return G.gf.riding ? null : { x: G.gf.x, y: G.gf.y, color: GF_PAINT }; }
   if (STORY[m.type]) return STORY[m.type].target(m);
   if (m.type === 'ex') return { x: m.target.x, y: m.target.y, color: '#ff4d4d' };
   return null;
@@ -3645,7 +3700,7 @@ function buildMarkers() {
     if (m.type === 'openhouse') { if (m.phase === 'tour') m.rooms.forEach((r, i) => venue('room' + i, r, 22)); else venue('house', m.venue); }
     if (m.type === 'shower') { const left = m.items.filter((i) => !i.done); if (left.length) left.forEach((v, i) => venue('item' + v.name, v)); else venue('party', m.party, 70); }
     if (m.type === 'brunch') { if (m.phase === 'photo') venue('photo', m.spot, 60); else venue('brunch', m.venue, m.phase === 'go' ? 34 : 60); }
-    if (m.type === 'rent') { if (m.phase === 'crew') { const h = m.crew.find((x) => !x.dead && !x.follow); if (h) L.push({ key: 'crew', x: h.x, y: h.y, r: 40, color: '#c81922', beam: true, label: 'YOUR HOMIES', follow: h }); } if (m.phase === 'derek') venue('bar', m.bar, 60); if (m.phase === 'shill') m.shills.forEach((v, i) => venue('shill' + i, v, 50)); if (m.phase === 'cashout') venue('exch', m.exchange, 50); if (m.phase === 'pay' && !G.gf.riding) L.push({ key: 'rent', x: G.gf.x, y: G.gf.y, r: 30, color: GF_PAINT, beam: true, label: 'CLANKMO MADACLANK' }); }
+    if (m.type === 'rent') { if (m.phase === 'crew') { const h = m.crew.find((x) => !x.dead && !x.follow); if (h) L.push({ key: 'crew', x: h.x, y: h.y, r: 40, color: '#c81922', beam: true, label: 'YOUR HOMIES', follow: h }); } if (m.phase === 'derek') { if (G.world.tavern && !G.inside) L.push({ key: 'tavern', x: G.world.tavern.door.x, y: G.world.tavern.door.y, r: 40, color: '#3ddc84', beam: true, label: 'L STREET TAVERN' }); else venue('bar', m.bar, 60); } if (m.phase === 'shill') m.shills.forEach((v, i) => venue('shill' + i, v, 50)); if (m.phase === 'cashout') venue('exch', m.exchange, 50); if (m.phase === 'pay' && !G.gf.riding) L.push({ key: 'rent', x: G.gf.x, y: G.gf.y, r: 30, color: GF_PAINT, beam: true, label: 'CLANKMO MADACLANK' }); }
     if (STORY[m.type]) STORY[m.type].markers(m, venue, L);
     if (m.type === 'ex' && !m.target.dead) L.push({ key: 'ex', x: m.target.x, y: m.target.y, r: 30, color: '#ff4d4d', beam: false, follow: m.target });
   }

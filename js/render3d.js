@@ -234,8 +234,8 @@ window.Render3D = function (api) {
     for (const b of D.buildings) {
       const r = b.p; let cx = 0, cy = 0; for (let i = 0; i < r.length; i += 2) { cx += r[i]; cy += r[i + 1]; } cx /= r.length / 2; cy /= r.length / 2;
       const seed = ((r[0] * 7 + r[1] * 13) % 1000 + 1000) % 1000 / 1000, h = b.h;
-      const facade = b.s === 'granite' ? 'granite' : b.s === 'tower' ? 'glass' : b.s === 'warehouse' ? 'plain' : (b.s === 'triple' || b.s === 'small') ? 'triple' : 'brick';
-      const wall = facade === 'granite' ? ['#9a9fa4', '#8a8f94', '#a3a29a'][Math.floor(seed * 3)] : facade === 'triple' ? SIDING[Math.floor(seed * SIDING.length)] : facade === 'brick' ? BRICK[Math.floor(seed * 6)] : facade === 'glass' ? '#7fa6c4' : '#8f8a80';
+      const facade = b.s === 'tavern' ? 'triple' : b.s === 'granite' ? 'granite' : b.s === 'tower' ? 'glass' : b.s === 'warehouse' ? 'plain' : (b.s === 'triple' || b.s === 'small') ? 'triple' : 'brick';
+      const wall = b.s === 'tavern' ? '#2e5b3e' : facade === 'granite' ? ['#9a9fa4', '#8a8f94', '#a3a29a'][Math.floor(seed * 3)] : facade === 'triple' ? SIDING[Math.floor(seed * SIDING.length)] : facade === 'brick' ? BRICK[Math.floor(seed * 6)] : facade === 'glass' ? '#7fa6c4' : '#8f8a80';
       const roofC = facade === 'triple' ? '#4a4a4e' : facade === 'glass' ? '#3d4f5e' : '#3f3a38';
       const geo = new THREE.ExtrudeGeometry(shapeList([[r]]), { depth: h, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
@@ -263,12 +263,17 @@ window.Render3D = function (api) {
       const m = new THREE.Mesh(g, mats[key.split('|')[1]]); m.castShadow = true; m.receiveShadow = true; zone.add(m);
     }
     // storefronts: sign, awning and a neon strip over the door, facing the street
-    const NEON = { packie: '#ffd25a', bar: '#5ad1ff', food: '#ff7a4f', cafe: '#e0b07a', pharmacy: '#ff4b5c', bank: '#7cfc8a' };
+    const NEON = { tavern: '#3ddc84', packie: '#ffd25a', bar: '#5ad1ff', food: '#ff7a4f', cafe: '#e0b07a', pharmacy: '#ff4b5c', bank: '#7cfc8a' };
     for (const p of G.world.places || []) {
       const col = NEON[p.k] || '#ffd25a', dx = Math.cos(p.a), dz = Math.sin(p.a), bx = p.x + dx * 4, bz = p.y + dz * 4;
       const aw = new THREE.Mesh(GEO.box, lam(p.k === 'packie' ? '#2f6b3a' : AWNING[Math.floor((p.x * 13 + p.y) % AWNING.length)])); aw.scale.set(16, 2.5, 74); aw.rotation.y = -p.a; aw.rotation.z = 0; aw.position.set(bx, 40, bz); aw.castShadow = !mobile; zone.add(aw);
       const neon = new THREE.Mesh(GEO.box, glow(col, 1.4)); neon.scale.set(2, 4, 66); neon.rotation.y = -p.a; neon.position.set(bx - dx * 6, 50, bz - dz * 6); zone.add(neon);
       neonPos.push({ x: bx, y: 48, z: bz, color: new THREE.Color(col), kind: p.k === 'packie' ? 'packie' : 'shop' });
+      if (p.k === 'tavern') {   // a real door and a lantern on the Tavern
+        const door = new THREE.Mesh(GEO.box, lam('#3a2416')); door.scale.set(4, 62, 30); door.rotation.y = -p.a; door.position.set(p.x - dx * 10, 31, p.y - dz * 10); zone.add(door);
+        const knob = new THREE.Mesh(GEO.sphere, lam('#c9a24a')); knob.scale.setScalar(2); knob.position.set(p.x - dx * 7 + dz * 10, 30, p.y - dz * 7 - dx * 10); zone.add(knob);
+        const lan = new THREE.Mesh(GEO.box, glow('#ffd38a', 1.6)); lan.scale.set(5, 9, 5); lan.position.set(p.x - dx * 7 - dz * 22, 58, p.y - dz * 7 + dx * 22); zone.add(lan);
+      }
       const sp = textSprite(p.n.toUpperCase(), { font: '"Permanent Marker", cursive', color: col, glow: col, size: p.k === 'packie' ? 19 : 15 }); sp.position.set(bx + dx * 8, 62, bz + dz * 8); zone.add(sp); zoneRes.push(sp.material.map, sp.material);
     }
     // memorials
@@ -292,6 +297,41 @@ window.Render3D = function (api) {
       } else if (m.k === 'stone') {
         put(gran, x, 12, z, 18, 24, 12); flag(x + 16, z, 90);
       } else if (m.k === 'fort') { flag(x, z, 260); label('FORT INDEPENDENCE', x, 300, z); }
+    }
+    // L Street Tavern interior (off the map; you get here through the door on East 8th)
+    const tv = G.world.tavern;
+    if (tv) {
+      const rm = tv.room, cx = rm.x + rm.w / 2, cz = rm.y + rm.h / 2, CEIL = rm.ceil;
+      const box = (mat, x, y, z, sx, sy, sz, shadow) => { const m = new THREE.Mesh(GEO.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = !!shadow; m.receiveShadow = true; zone.add(m); return m; };
+      const cyl = (mat, x, y, z, r, h) => { const m = new THREE.Mesh(GEO.cyl, mat); m.scale.set(r, h, r); m.position.set(x, y, z); m.castShadow = !mobile; zone.add(m); return m; };
+      const wood = lam('#5e3b22'), woodD = lam('#3f2716'), cream = lam('#d8c9a8'), top = lam('#7a4a2a'), brass = lam('#c9a24a'), vinyl = lam('#7a1f1f'), dark = lam('#1d1f22');
+      box(lam('#4a3020'), cx, 0.6, cz, rm.w, 1.2, rm.h);                                  // floor
+      box(lam('#2a211b'), cx, CEIL + 4, cz, rm.w + 40, 8, rm.h + 40);                     // ceiling
+      for (const o of tv.solids) if (o.tav === 'wall') {                                  // wood paneling below, cream plaster above
+        const wx = o.x + o.w / 2, wz = o.y + o.h / 2;
+        box(wood, wx, 45, wz, o.w, 90, o.h); box(cream, wx, 90 + (CEIL - 90) / 2, wz, o.w, CEIL - 90, o.h); box(woodD, wx, 92, wz, o.w + 2, 5, o.h + 2);
+      }
+      const b = tv.bar;                                                                     // the bar
+      box(woodD, b.x + b.w / 2, 24, b.y + b.h / 2, b.w, 48, b.h, true); box(top, b.x + b.w / 2, 50, b.y + b.h / 2, b.w + 8, 4, b.h + 8);
+      const rail = new THREE.Mesh(GEO.box, brass); rail.scale.set(2, 2, b.h); rail.position.set(b.x - 6, 10, b.y + b.h / 2); zone.add(rail);
+      const shX = rm.x + rm.w - 10;                                                         // back bar: shelves of bottles under a mirror
+      box(woodD, shX, 40, b.y + b.h / 2, 14, 80, b.h + 20); box(lam('#9fb3c2', { emissive: '#223040', emissiveIntensity: 0.4 }), shX - 4, 120, b.y + b.h / 2, 3, 50, b.h);
+      const BOT = ['#3c7a3c', '#8a5a2a', '#c9c9c9', '#5a2a2a', '#d4a017', '#2a4a7a'];
+      for (let k = 0; k < 18; k++) { const bt = new THREE.Mesh(GEO.cyl, lam(BOT[k % 6], { emissive: BOT[k % 6], emissiveIntensity: 0.35 })); bt.scale.set(2.6, 12, 2.6); bt.position.set(shX - 8, k % 2 ? 88 : 68, b.y + 14 + (k >> 1) * (b.h - 20) / 9); zone.add(bt); }
+      for (const st of tv.stools) { cyl(brass, st.x, 14, st.y, 1.4, 28); cyl(vinyl, st.x, 29, st.y, 9, 4); }
+      for (const t of [...tv.tables, tv.back]) {                                            // tables and chairs
+        box(top, t.x + t.w / 2, 30, t.y + t.h / 2, t.w, 4, t.h, true); cyl(woodD, t.x + t.w / 2, 14, t.y + t.h / 2, 3, 28);
+        for (const [ox, oz] of [[-1, 0], [1, 0]]) box(woodD, t.x + t.w / 2 + ox * (t.w / 2 + 12), 16, t.y + t.h / 2 + oz, 16, 32, 16);
+      }
+      const pint = new THREE.Mesh(GEO.cyl, lam('#d9a441', { emissive: '#4a3010', emissiveIntensity: 0.5 })); pint.scale.set(3.5, 12, 3.5); pint.position.set(tv.back.x + tv.back.w / 2 + 12, 38, tv.back.y + tv.back.h / 2 + 6); zone.add(pint);
+      const tvScreen = (x, y, z, rotY) => { const g = new THREE.Group(); const f = new THREE.Mesh(GEO.box, dark); f.scale.set(64, 38, 4); g.add(f); const sc = new THREE.Mesh(GEO.box, lam('#2e8b57', { emissive: '#2e8b57', emissiveIntensity: 0.9 })); sc.scale.set(58, 32, 1); sc.position.z = 2.2; g.add(sc); const line = new THREE.Mesh(GEO.box, glow('#ffffff', 0.6)); line.scale.set(1, 30, 1); line.position.z = 2.9; g.add(line); g.position.set(x, y, z); g.rotation.y = rotY; zone.add(g); };
+      tvScreen(rm.x + 4, 140, rm.y + 110, Math.PI / 2); tvScreen(rm.x + rm.w - 140, 150, rm.y + 4, 0); tvScreen(rm.x + 4, 140, rm.y + 230, Math.PI / 2);   // sports on every wall
+      const FR = ['#2a4a6a', '#6a2a2a', '#3a5a3a', '#5a4a2a'];                               // framed photos on the paneling
+      for (let k = 0; k < 6; k++) { const f = new THREE.Mesh(GEO.box, lam('#1a1410')); f.scale.set(22, 28, 2); const p = new THREE.Mesh(GEO.box, lam(FR[k % 4], { emissive: FR[k % 4], emissiveIntensity: 0.15 })); p.scale.set(17, 22, 1); if (k < 3) { f.position.set(rm.x + 30 + k * 70, 120, rm.y + 3); p.position.set(rm.x + 30 + k * 70, 120, rm.y + 4.5); } else { f.position.set(rm.x + 40 + (k - 3) * 80, 120, rm.y + rm.h - 3); p.position.set(rm.x + 40 + (k - 3) * 80, 120, rm.y + rm.h - 4.5); } zone.add(f, p); }
+      const sp = textSprite('L STREET TAVERN', { font: '"Permanent Marker", cursive', color: '#3ddc84', glow: '#3ddc84', size: 22 }); sp.position.set(rm.x + 205, 168, rm.y + 12); zone.add(sp); zoneRes.push(sp.material.map, sp.material);
+      const ex = textSprite('EXIT', { font: 'Rubik, sans-serif', color: '#ff4040', glow: '#ff2020', size: 14 }); ex.position.set(tv.inDoor.x, 150, rm.y + rm.h - 10); zone.add(ex); zoneRes.push(ex.material.map, ex.material);
+      box(lam('#3a2416'), tv.inDoor.x, 34, rm.y + rm.h - 2, 34, 68, 4);                    // the front door, from inside
+      for (const [lx, lz] of [[cx - 90, cz], [cx + 90, cz - 40]]) { const L = new THREE.PointLight(0xffd9a0, 0.9, 520, 1.4); L.position.set(lx, CEIL - 20, lz); zone.add(L); const bulb = new THREE.Mesh(GEO.sphere, glow('#ffe0a0', 1.5)); bulb.scale.setScalar(5); bulb.position.set(lx, CEIL - 12, lz); zone.add(bulb); }
     }
     // place names (parks, memorials, Castle Island)
     for (const l of G.world.labels) if (l.real) { const sp = textSprite(l.text, { font: '"Pirata One", serif', color: '#ffffff', size: 22 }); sp.position.set(l.x, 70, l.y); zone.add(sp); zoneRes.push(sp.material.map, sp.material); }
@@ -932,12 +972,12 @@ window.Render3D = function (api) {
       if (!car && sCar < 0.02) {
         // on foot: true orbit around a shoulder pivot. The screen centre ray is exactly the aim ray.
         const ph = 58, cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), px = tx + rx * side, py = ty + ry * side;
-        let D = dist; if (sp < 0) D = Math.min(D, (ph - 10) / -sp);                       // looking up: slide in so the camera stays above ground
+        let D = G.inside ? 140 : dist; if (sp < 0) D = Math.min(D, (ph - 10) / -sp);                       // looking up: slide in so the camera stays above ground
         let cx = px - fx * cp * D, cy = py - fy * cp * D;
         const t = api.rayWalls(px, py, cx, cy); let kk = 1;
         if (t < 1) kk = Math.max(0.18, t - 0.08);
         sKk += (kk - sKk) * (1 - Math.exp(-(kk < sKk ? 45 : 7) * dt)); D *= sKk;
-        cx = px - fx * cp * D; cy = py - fy * cp * D; const ch = Math.max(8, ph + sp * D);
+        cx = px - fx * cp * D; cy = py - fy * cp * D; const ch = Math.min(G.inside ? G.inside.ceil - 18 : 1e9, Math.max(8, ph + sp * D));
         desired = new THREE.Vector3(cx, ch, cy);
         look = new THREE.Vector3(px + fx * cp * 300, ph - sp * 300, py + fy * cp * 300);
         aimRay.ox = cx; aimRay.oy = cy; aimRay.oh = ch; aimRay.dx = fx * cp; aimRay.dy = fy * cp; aimRay.dh = -sp; aimRay.ok = true;
@@ -977,7 +1017,7 @@ window.Render3D = function (api) {
     scene.background.copy(tmpSky); scene.fog.color.copy(tmpSky);
     const wet = G.weather !== 'clear';
     // lightning
-    if (G.weather === 'rain') { lightNext -= dt; if (lightNext <= 0) { lightNext = 6 + Math.random() * 14; lightT = 0.35; if (api.thunder) api.thunder(); } }
+    if (G.weather === 'rain' && !G.inside) { lightNext -= dt; if (lightNext <= 0) { lightNext = 6 + Math.random() * 14; lightT = 0.35; if (api.thunder) api.thunder(); } }
     const flash = lightT > 0 ? (lightT -= dt, Math.max(0, lightT / 0.35) * (Math.random() < 0.7 ? 1 : 0.3)) : 0;
     // sky dome colours
     skyTop.copy(C_DAY_TOP).lerp(C_NIGHT_TOP, n); if (wet) skyTop.lerp(tmpSky, 0.6); skyTop.lerp(C_WHITE, flash * 0.5);
