@@ -9,6 +9,10 @@ export const config = { path: '/api/*' };
 const CODE_TTL = 15 * 60e3, SESSION_TTL = 365 * 24 * 3600e3, SESSION_RENEW = 30 * 24 * 3600e3, MAX_TRIES = 5, RESEND_GAP = 45e3;
 const USER_RE = /^[A-Za-z0-9_]{3,20}$/, EMAIL_RE = /^[^\s@<>()[\]\\,;:"]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 const RESERVED = new Set(['admin', 'administrator', 'mod', 'moderator', 'cockstar', 'cockstargames', 'support', 'staff', 'system', 'root', 'null', 'undefined', 'deleted', 'luclanka', 'madaclank', 'tommy']);
+// The one word usernames can't contain (any spelling: case, look-alike digits, underscores, repeated letters).
+const unleet = (u) => String(u).toLowerCase().replace(/[1!|l]/g, 'i').replace(/[9]/g, 'g').replace(/[3]/g, 'e').replace(/[4@]/g, 'a').replace(/[0]/g, 'o').replace(/[^a-z]/g, '');
+const BANNED_RE = /n+i+gg/;
+const bannedName = (u) => BANNED_RE.test(unleet(u).replace(/(.)\1+/g, '$1$1'));
 const FLAIRS = ['Discussion', 'Bug', 'Idea', 'Screenshot', 'Luclanka', 'Help', 'Meme'];
 
 // ---------------------------------------------------------------- helpers
@@ -76,6 +80,7 @@ async function authStart(db, req, context) {
     username = clean(b.username, 20);
     if (!USER_RE.test(username)) return bad('Usernames are 3 to 20 letters, numbers or underscores.');
     if (RESERVED.has(username.toLowerCase())) return bad('That username is reserved. Pick another.');
+    if (bannedName(username)) return bad("That username isn't allowed. Pick another.");
     if (owner) return bad('That email already has an account. Log in instead.', 409);
     const taken = await db.get('users/' + username.toLowerCase()); if (taken) return bad('That username is taken.', 409);
     updates = b.updates === true;
@@ -167,12 +172,12 @@ async function postStats(db, req, u) {
   const rec = await db.get('users/' + u.key); rec.kills = (rec.kills || 0) + k; await db.set('users/' + u.key, rec);
   const board = (await db.get(LB_KEY)) || { top: [] };
   const top = board.top.filter((e) => e.key !== u.key); top.push({ key: u.key, u: rec.username, k: rec.kills });
-  top.sort((a, c) => c.k - a.k); board.top = top.slice(0, LB_SIZE); board.t = now(); await db.set(LB_KEY, board);
+  top.sort((a, c) => c.k - a.k); board.top = top.filter((e) => !bannedName(e.u)).slice(0, LB_SIZE); board.t = now(); await db.set(LB_KEY, board);
   lbCache.data = null;
   return json(200, { kills: rec.kills });
 }
 async function leaderboard(db) {
-  if (!lbCache.data || now() - lbCache.t > 10e3) { const b = (await db.get(LB_KEY)) || { top: [] }; lbCache = { t: now(), data: b.top.slice(0, 25).map((e, i) => ({ rank: i + 1, u: e.u, k: e.k })) }; }
+  if (!lbCache.data || now() - lbCache.t > 10e3) { const b = (await db.get(LB_KEY)) || { top: [] }; lbCache = { t: now(), data: b.top.filter((e) => !bannedName(e.u)).slice(0, 25).map((e, i) => ({ rank: i + 1, u: e.u, k: e.k })) }; }
   return json(200, { top: lbCache.data });
 }
 
