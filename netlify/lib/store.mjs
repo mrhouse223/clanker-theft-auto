@@ -23,8 +23,9 @@ function fileStore(dir) {
   };
 }
 
+let blobsMod = null;
 async function blobStore() {
-  const { getStore } = await import('@netlify/blobs');
+  const { getStore } = blobsMod || (blobsMod = await import('@netlify/blobs'));
   const s = getStore({ name: 'cta', consistency: 'strong' });
   return {
     async get(key) { return (await s.get(key, { type: 'json' })) ?? null; },
@@ -35,9 +36,11 @@ async function blobStore() {
   };
 }
 
-let db = null;
+// The local file store is reused; the Blobs store is made fresh for every request, because Netlify gives each
+// invocation its own short-lived access token. Caching it in a warm function made every call fail once the
+// first token expired ("Failed to decode token: Token expired").
+let local = null;
 export async function getDB() {
-  if (db) return db;
-  db = process.env.CTA_LOCAL_STORE ? fileStore(process.env.CTA_LOCAL_STORE) : await blobStore();
-  return db;
+  if (process.env.CTA_LOCAL_STORE) return local || (local = fileStore(process.env.CTA_LOCAL_STORE));
+  return blobStore();
 }
