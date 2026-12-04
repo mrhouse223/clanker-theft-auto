@@ -282,6 +282,19 @@ if corner:
         places.append({'n': 'L Street Tavern', 'k': 'tavern', 'x': tavern['x'], 'y': tavern['y'], 'a': tavern['a'], 'st': 'East Eighth Street'})
 print('tavern', tavern)
 
+# Boston Dynamics HQ (game fiction): the old Edison Power Station, 776 Summer St at East First
+hq = None
+if os.path.exists(POIF):
+    for el in json.load(open(POIF))['elements']:
+        if el.get('tags', {}).get('name') != 'Edison Power Station': continue
+        c = el.get('center') or {'lat': el['lat'], 'lon': el['lon']}; ex, ey = ll(c['lat'], c['lon'])
+        bi = min(range(len(blds)), key=lambda i: Polygon([(blds[i]['p'][k], blds[i]['p'][k + 1]) for k in range(0, len(blds[i]['p']), 2)]).distance(Point(ex, ey)))
+        P_ = Polygon([(blds[bi]['p'][k], blds[bi]['p'][k + 1]) for k in range(0, len(blds[bi]['p']), 2)]); cc = P_.centroid
+        dx, dy, a, street = door_for(cc.x, cc.y)
+        blds[bi]['s'] = 'hq'; blds[bi]['h'] = max(blds[bi]['h'], 340)
+        hq = {'x': dx, 'y': dy, 'a': a, 'c': [round(cc.x), round(cc.y)], 'b': [round(v) for v in P_.bounds], 'st': street}
+print('hq', hq)
+
 # landmark buildings: the fort and anything holding a memorial get granite
 for b in blds:
     P_ = Polygon([(b['p'][i], b['p'][i + 1]) for i in range(0, len(b['p']), 2)])
@@ -353,7 +366,7 @@ out = {
     'nodes': nodes, 'edges': edges, 'lines': lines,
     'roads': rings(roads), 'walks': rings(walks), 'land': rings(land, 3), 'water': rings(water, 3),
     'parks': [{'k': k, 'p': r} for g, k in parks for r in rings(g)], 'beaches': rings(beaches), 'piers': rings(piers), 'parking': rings(parking),
-    'names': names, 'places': places, 'memorials': memorials, 'tavern': tavern, 'turfs': turfs, 'turfRaster': {'cell': TR, 'cols': cols, 'rows': rows, 'runs': raster},
+    'names': names, 'places': places, 'memorials': memorials, 'tavern': tavern, 'hq': hq, 'turfs': turfs, 'turfRaster': {'cell': TR, 'cols': cols, 'rows': rows, 'runs': raster},
     'waterRects': water_rects, 'buildings': blds, 'trees': trees, 'props': props, 'spots': spots, 'labels': labels, 'streets': streets, 'spawn': spawn,
 }
 json.dump(out, open(OUT, 'w'), separators=(',', ':'))

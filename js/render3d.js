@@ -234,8 +234,8 @@ window.Render3D = function (api) {
     for (const b of D.buildings) {
       const r = b.p; let cx = 0, cy = 0; for (let i = 0; i < r.length; i += 2) { cx += r[i]; cy += r[i + 1]; } cx /= r.length / 2; cy /= r.length / 2;
       const seed = ((r[0] * 7 + r[1] * 13) % 1000 + 1000) % 1000 / 1000, h = b.h;
-      const facade = b.s === 'tavern' ? 'triple' : b.s === 'granite' ? 'granite' : b.s === 'tower' ? 'glass' : b.s === 'warehouse' ? 'plain' : (b.s === 'triple' || b.s === 'small') ? 'triple' : 'brick';
-      const wall = b.s === 'tavern' ? '#2e5b3e' : facade === 'granite' ? ['#9a9fa4', '#8a8f94', '#a3a29a'][Math.floor(seed * 3)] : facade === 'triple' ? SIDING[Math.floor(seed * SIDING.length)] : facade === 'brick' ? BRICK[Math.floor(seed * 6)] : facade === 'glass' ? '#7fa6c4' : '#8f8a80';
+      const facade = b.s === 'hq' ? 'glass' : b.s === 'tavern' ? 'triple' : b.s === 'granite' ? 'granite' : b.s === 'tower' ? 'glass' : b.s === 'warehouse' ? 'plain' : (b.s === 'triple' || b.s === 'small') ? 'triple' : 'brick';
+      const wall = b.s === 'hq' ? '#e9edf2' : b.s === 'tavern' ? '#2e5b3e' : facade === 'granite' ? ['#9a9fa4', '#8a8f94', '#a3a29a'][Math.floor(seed * 3)] : facade === 'triple' ? SIDING[Math.floor(seed * SIDING.length)] : facade === 'brick' ? BRICK[Math.floor(seed * 6)] : facade === 'glass' ? '#7fa6c4' : '#8f8a80';
       const roofC = facade === 'triple' ? '#4a4a4e' : facade === 'glass' ? '#3d4f5e' : '#3f3a38';
       const geo = new THREE.ExtrudeGeometry(shapeList([[r]]), { depth: h, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
@@ -297,6 +297,45 @@ window.Render3D = function (api) {
       } else if (m.k === 'stone') {
         put(gran, x, 12, z, 18, 24, 12); flag(x + 16, z, 90);
       } else if (m.k === 'fort') { flag(x, z, 260); label('FORT INDEPENDENCE', x, 300, z); }
+    }
+    // Boston Dynamics HQ: the old Edison Power Station on East First, refitted in factory white
+    const hq = G.world.hq;
+    if (hq && hq.real) {
+      const [bx0, by0, bx1, by1] = hq.b, dx = Math.cos(hq.a), dz = Math.sin(hq.a), px = -dz, pz = dx;   // d = toward the street, p = along the facade
+      const roofH = 340, white = lam('#eef1f5'), steel = lam('#9aa3ad'), black = lam('#1d1f22');
+      const fx = hq.x - dx * 34, fz = hq.y - dz * 34;                                       // the street face of the building
+      const sign = textSprite('BOSTON DYNAMICS', { font: 'Anton, Impact, sans-serif', color: '#ffffff', glow: '#9fd4ff', size: 46 }); sign.position.set(fx + dx * 10, 250, fz + dz * 10); zone.add(sign); zoneRes.push(sign.material.map, sign.material);
+      const sub = textSprite('HQ · THE OLD EDISON PLANT', { font: 'Rubik, sans-serif', color: '#cfe6ff', size: 16 }); sub.position.set(fx + dx * 10, 206, fz + dz * 10); zone.add(sub); zoneRes.push(sub.material.map, sub.material);
+      const strip = new THREE.Mesh(GEO.box, glow('#9fd4ff', 1.4)); strip.scale.set(4, 4, 300); strip.rotation.y = -hq.a; strip.position.set(fx + dx * 4, 180, fz + dz * 4); zone.add(strip);
+      const doorM = new THREE.Mesh(GEO.box, black); doorM.scale.set(4, 90, 70); doorM.rotation.y = -hq.a; doorM.position.set(fx + dx * 3, 45, fz + dz * 3); zone.add(doorM);
+      neonPos.push({ x: fx + dx * 12, y: 180, z: fz + dz * 12, color: new THREE.Color('#9fd4ff'), kind: 'shop' });
+      const cx0 = (bx0 + bx1) / 2, cz0 = (by0 + by1) / 2;
+      for (const k of [-1, 1]) {                                                            // twin stacks at the back, red aircraft lights on top
+        const sx = cx0 + px * k * 110 - dx * 120, sz = cz0 + pz * k * 110 - dz * 120;
+        const st = new THREE.Mesh(track(new THREE.CylinderGeometry(20, 28, 760, 16)), white); st.position.set(sx, 380, sz); st.castShadow = true; zone.add(st);
+        for (const hb of [300, 520]) { const band = new THREE.Mesh(track(new THREE.CylinderGeometry(25, 25, 18, 16)), lam('#c81922')); band.position.set(sx, hb, sz); zone.add(band); }
+        const bl = new THREE.Mesh(GEO.sphere, glow('#ff2020', 2)); bl.scale.setScalar(7); bl.position.set(sx, 770, sz); zone.add(bl);
+      }
+      const pole = new THREE.Mesh(GEO.cyl, M.chrome); pole.scale.set(2.5, 160, 2.5); pole.position.set(cx0, roofH + 80, cz0); zone.add(pole);
+      const fl = new THREE.Mesh(GEO.box, lam('#eef1f5', { emissive: '#eef1f5', emissiveIntensity: 0.25 })); fl.scale.set(70, 40, 1.5); fl.position.set(cx0 + 36, roofH + 140, cz0); zone.add(fl); zone.userData.flag = fl;
+      for (const k of [-1, 1]) {                                                            // floodlights on the facade
+        const lx = fx + px * k * 170, lz = fz + pz * k * 170;
+        const arm = new THREE.Mesh(GEO.box, steel); arm.scale.set(6, 6, 6); arm.position.set(lx + dx * 6, 150, lz + dz * 6); zone.add(arm);
+        const bulb = new THREE.Mesh(GEO.sphere, glow('#ffffff', 2)); bulb.scale.setScalar(6); bulb.position.set(lx + dx * 10, 146, lz + dz * 10); zone.add(bulb);
+        neonPos.push({ x: lx + dx * 20, y: 140, z: lz + dz * 20, color: new THREE.Color('#ffffff'), kind: 'shop' });
+      }
+      if (hq.booth) {                                                                        // guard booth and striped gate arm
+        const bb = hq.booth;
+        const booth = new THREE.Mesh(GEO.box, white); booth.scale.set(32, 56, 32); booth.position.set(bb.x, 28, bb.y); booth.castShadow = true; zone.add(booth);
+        const win = new THREE.Mesh(GEO.box, lam('#9fd4ff', { emissive: '#2a4a6a', emissiveIntensity: 0.6 })); win.scale.set(33, 16, 33); win.position.set(bb.x, 40, bb.y); zone.add(win);
+        const broof = new THREE.Mesh(GEO.box, steel); broof.scale.set(40, 4, 40); broof.position.set(bb.x, 58, bb.y); zone.add(broof);
+        for (let k = 0; k < 6; k++) { const seg = new THREE.Mesh(GEO.box, lam(k % 2 ? '#c81922' : '#ffffff')); seg.scale.set(3, 3, 16); seg.rotation.y = -hq.a; seg.position.set(bb.x + px * (24 + k * 15), 30, bb.y + pz * (24 + k * 15)); zone.add(seg); }
+      }
+      for (const k of [-1, 1]) for (let q = 0; q < 6; q++) {                                 // short steel fence along the sidewalk, gap at the door
+        const off = k * (80 + q * 34), fxq = fx + dx * 26 + px * off, fzq = fz + dz * 26 + pz * off;
+        const post = new THREE.Mesh(GEO.box, steel); post.scale.set(3, 40, 3); post.position.set(fxq, 20, fzq); zone.add(post);
+        const rail = new THREE.Mesh(GEO.box, steel); rail.scale.set(2, 2, 34); rail.rotation.y = -hq.a; rail.position.set(fxq + px * k * 17, 36, fzq + pz * k * 17); zone.add(rail);
+      }
     }
     // L Street Tavern interior (off the map; you get here through the door on East 8th)
     const tv = G.world.tavern;
@@ -493,7 +532,7 @@ window.Render3D = function (api) {
     }
     for (const s of w.solids) if (s.busstop) { const roof = new THREE.Mesh(GEO.box, track(new THREE.MeshPhongMaterial({ color: '#8fb3d9', transparent: true, opacity: 0.55, shininess: 90 }))); roof.scale.set(s.w + 6, 2, s.h + 6); roof.position.set(s.x + s.w / 2, 34, s.y + s.h / 2); zone.add(roof); const bench = new THREE.Mesh(GEO.box, lam('#6b4a32')); bench.scale.set(s.w - 8, 3, 5); bench.position.set(s.x + s.w / 2, 12, s.y + s.h / 2); zone.add(bench); }
     // HQ flag
-    if (w.hq) {
+    if (w.hq && !w.hq.real) {
       const p = new THREE.Mesh(GEO.cyl, M.chrome); p.scale.set(2, 160, 2); p.position.set(w.hq.x, 80, w.hq.y - 40); zone.add(p);
       const fl = new THREE.Mesh(GEO.box, lam(z.gang.color, { emissive: z.gang.color, emissiveIntensity: 0.25 })); fl.scale.set(60, 34, 1.5); fl.position.set(w.hq.x + 31, 142, w.hq.y - 40); zone.add(fl); zone.userData.flag = fl;
     }

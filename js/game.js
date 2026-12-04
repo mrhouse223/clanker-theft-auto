@@ -361,8 +361,17 @@ function buildWorldReal(z, D) {
     t.stools = [0, 1, 2, 3, 4].map((i) => ({ x: rx + RW - 128, y: ry + 52 + i * 38 }));
   }
   // Boston Dynamics hang out at City Point for now (real HQ placement comes with the missions)
-  const far = D.nodes.reduce((b, n) => (n[0] > b[0] && n[1] < H * 0.6 ? n : b), [0, 0]);
-  w.hq = { x: far[0] - 200, y: far[1] + 40, rect: { x: far[0] - 260, y: far[1] - 20, w: 120, h: 120 } };
+  if (D.hq) {   // Boston Dynamics HQ: the old Edison Power Station on East First St (drawn in render3d)
+    const h = D.hq, ox = Math.cos(h.a), oy = Math.sin(h.a);
+    w.hq = { x: h.x + ox * 30, y: h.y + oy * 30, a: h.a, c: h.c, b: h.b, real: true, rect: { x: h.b[0], y: h.b[1], w: h.b[2] - h.b[0], h: h.b[3] - h.b[1] } };
+    // guard booth and gate arm by the entrance (the booth blocks you)
+    const gx = h.x - Math.sin(h.a) * 140, gy = h.y + Math.cos(h.a) * 140;
+    w.solids.push({ x: gx - 16, y: gy - 16, w: 32, h: 32, hgt: 10, color: '#eef1f5', solid: true, ac: [], real: true });
+    w.hq.booth = { x: gx, y: gy };
+  } else {
+    const far = D.nodes.reduce((b, n) => (n[0] > b[0] && n[1] < H * 0.6 ? n : b), [0, 0]);
+    w.hq = { x: far[0] - 200, y: far[1] + 40, rect: { x: far[0] - 260, y: far[1] - 20, w: 120, h: 120 } };
+  }
   const seen = new Set();
   for (const l of D.labels) { const t = l.n.toUpperCase(); if (['park', 'attraction', 'beach'].includes(l.k) && !seen.has(t)) { seen.add(t); w.labels.push({ x: l.x, y: l.y, text: t, real: true }); } }
   const MEM_NAME = { dorchester: 'DORCHESTER HEIGHTS', farragut: 'ADMIRAL FARRAGUT', vietnam: 'VIETNAM MEMORIAL' };   // drawn by render3d with the models
@@ -1274,7 +1283,7 @@ function aiGang(r, dt) {
   } else {
     r.wanderT -= dt;
     if (r.wanderT <= 0) { r.wanderT = rand(1.5, 4); r.wanderA = Math.random() < 0.4 ? null : rand(0, TAU); }
-    if (dist(r.x, r.y, r.homeX, r.homeY) > 260) r.wanderA = Math.atan2(r.homeY - r.y, r.homeX - r.x);
+    if (dist(r.x, r.y, r.homeX, r.homeY) > (r.hqGuard ? 45 : 260)) r.wanderA = Math.atan2(r.homeY - r.y, r.homeX - r.x);   // HQ guards hold their post
     if (r.wanderA !== null) { dvx = Math.cos(r.wanderA) * sp * 0.32; dvy = Math.sin(r.wanderA) * sp * 0.32; r.angle += clamp(angDiff(r.angle, r.wanderA), -3 * dt, 3 * dt); }
   }
   steerAround(r, dt, dvx, dvy, sp);
@@ -1529,7 +1538,7 @@ function spawner(dt) {
     if (r.kind === 'civ') { if (!r.derek && !r.statik && d > 1500 && offscreen(r.x, r.y)) { r.dead = true; continue; } if (!r.derek && !r.statik) civs++; }
     else if (r.cd) { if (!r.follow && !r.riding && !r.rentCrew && d > 1800 && offscreen(r.x, r.y)) { r.dead = true; continue; } cdN++; }
     else if (r.kind === 'gang') {
-      if (r.war || r.attack !== undefined || r.hit) continue;
+      if (r.war || r.attack !== undefined || r.hit || r.hqGuard) continue;
       if (d > 1800 && r.alert <= 0 && offscreen(r.x, r.y)) { r.dead = true; continue; }
       if (r.team === z.id) home++; else rivals++;
     }
@@ -2357,6 +2366,11 @@ function setupZone(idx, attract) {
   G.respect = save.respect || 0; initTurf(); if (!attract && turfOn() && !G.liberated && turfCounts().owned >= turfNeeded()) spawnBoss(); G.war = null; G.attack = null; G.attackT = rand(120, 200); G.incomeT = 60; G.provoke = null; G.homies = []; G.mission = null; G.missionCD = attract ? 1e9 : 4; G.cine = null; G.markers = []; G.gf = null; G.tyler = null; G.cineQ = []; G.storyQ = []; G.dialog = null; G.afterStory = []; hide('story'); document.body.classList.remove('story-open'); G.derek = null; G.derekBar = null; G.inside = null; if (!attract) { spawnGF(); if (G.zone.id === 'southie') { spawnDerek(); spawnTavernNPCs(); southieOpening(); } }
   if (!attract && turfOn()) { const dep = blockAt(d.x, d.y), owned = []; G.turf.forEach((t, b) => { if (t === 'cd' && b !== dep) owned.push(b); }); for (let i = 0; i < Math.min(4, owned.length); i++) { const p = freePointInBlock(pick(owned)); if (p) spawnCD(p.x, p.y); } }
   if (!attract) placeBolts();
+  if (!attract && G.world.hq && G.world.hq.real && !G.liberated) {
+    const hq = G.world.hq;
+    for (let i = 0; i < 4; i++) { const a = hq.a + (i - 1.5) * 0.55, x = hq.x + Math.cos(a) * 70 - Math.sin(hq.a) * (i - 1.5) * 60, y = hq.y + Math.sin(a) * 70 + Math.cos(hq.a) * (i - 1.5) * 60; const p = openSpotNear(x, y, 16);
+      const r = spawnGangMember(G.zone.id, p.x, p.y); r.hqGuard = true; r.homeX = p.x; r.homeY = p.y; r.angle = hq.a; r.weapon = i % 2 ? 'smg' : 'pistol'; }
+  }
   for (const st of G.world.stores) if (st.stages) st.dancers = st.stages.map(([x, y], i) => { const d = new Robot(x, y, 'civ', { kind: 'civ', paint: ['#ff4fd8', '#b35cff', '#e8b923'][i % 3] }); d.ph = i * 2.1; return d; });
   buildMinimap();
   G.cam.yaw = Math.PI / 2; G.cam.pitch = 0.1;
